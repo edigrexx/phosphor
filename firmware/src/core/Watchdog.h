@@ -24,6 +24,11 @@ inline void Watchdog_Feed()
   esp_task_wdt_reset();
 }
 
+// Restarts the board on purpose and remembers why (display stuck, firmware update, ...), so /status can tell.
+void Watchdog_RestartBecause(const char *reason);
+// What the last Watchdog_RestartBecause() gave, "" when the board started any other way. Call early in setup().
+const char *Watchdog_LastRestartWhy();
+
 // Why the board last restarted; shown in /status so a freeze that fixed itself leaves a trace.
 inline const char *Watchdog_ResetReason()
 {

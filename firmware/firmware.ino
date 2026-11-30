@@ -191,6 +191,7 @@ static void audioInitTask(void *)
 
 void setup()
 {
+  Watchdog_LastRestartWhy();  // read the breadcrumb of the last restart before anything else runs
   Serial.begin(115200);
   delay(300);
 

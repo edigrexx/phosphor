@@ -179,21 +179,21 @@ static void sendStatus()
            "{\"name\":\"%s\",\"fw\":\"%s\",\"ip\":\"%s\",\"rssi\":%d,\"mode\":\"%s\","
            "\"temp_c\":%.2f,\"humidity\":%.1f,\"battery_v\":%.2f,\"uptime_s\":%lu,"
            "\"heap_free\":%u,\"psram_free\":%u,\"update\":\"%s\",\"update_heap\":[%u,%u],\"update_code\":%d,"
-           "\"model\":\"%s\",\"width\":%d,\"height\":%d,\"format\":\"%s\",\"speaker\":%s,\"volume\":%d,\"inverted\":%s,\"display\":%d,\"brightness\":%d,\"dim\":%d,\"reset\":\"%s\",\"board_rev\":\"%s\"%s}",
+           "\"model\":\"%s\",\"width\":%d,\"height\":%d,\"format\":\"%s\",\"speaker\":%s,\"volume\":%d,\"inverted\":%s,\"display\":%d,\"brightness\":%d,\"dim\":%d,\"reset\":\"%s\",\"restart_why\":\"%s\",\"board_rev\":\"%s\"%s}",
            state.name.c_str(), FW_VERSION, Net_Ip().c_str(), Net_Rssi(), mode,
            isnan(state.temp_c) ? 0.0 : state.temp_c, isnan(state.humi) ? 0.0 : state.humi, state.batt_v,
            (unsigned long)(millis() / 1000), (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getFreePsram(), UpdateCheck_Newer(), (unsigned)uh0, (unsigned)uh1, UpdateCheck_Code(),
            board().model(), board().width(), board().height(), board().frameFormat(),
            Audio_Ready() ? "true" : "false", Audio_Volume(), state.inverted ? "true" : "false", board().displayOn(), board().brightness(), board().dimLevel(),
-           Watchdog_ResetReason(), board().boardRevision(), knock);
+           Watchdog_ResetReason(), Watchdog_LastRestartWhy(), board().boardRevision(), knock);
   server.send(200, "application/json", json);
 }
 
-static void restartSoon(const char *reply)
+static void restartSoon(const char *reply, const char *why)
 {
   server.send(200, "text/plain", reply);
   delay(300);
-  ESP.restart();
+  Watchdog_RestartBecause(why);
 }
 
 static void setupRoutes()
@@ -384,7 +384,7 @@ static void setupRoutes()
         state.dirty = true;
         return;
       }
-      restartSoon("OK, restarting\n");
+      restartSoon("OK, restarting\n", "update");
     },
     []() {
       HTTPUpload &up = server.upload();
@@ -414,7 +414,7 @@ static void setupRoutes()
         state.dirty = true;
         return;
       }
-      restartSoon("OK, restarting\n");
+      restartSoon("OK, restarting\n", "update");
     },
     []() {
       HTTPUpload &up = server.upload();
@@ -440,7 +440,7 @@ static void setupRoutes()
     }
     String name = sanitizeName(server.arg("name"));
     prefs.putString("name", name);
-    restartSoon(("OK, new name " + name + ".local, restarting\n").c_str());
+    restartSoon(("OK, new name " + name + ".local, restarting\n").c_str(), "new name");
   });
 
   server.on("/wifi-reset", HTTP_POST, []() {
@@ -536,7 +536,7 @@ void Net_Begin(bool force_portal)
     prefs.putString("name", name);
     board().showNotice("Saved", (name + ".local").c_str());
     delay(1500);
-    ESP.restart();
+    Watchdog_RestartBecause("new name");
   }
   if (connected) {
     startServices();
@@ -580,7 +580,7 @@ void Net_ResetWifi()
 {
   WiFiManager wm;
   wm.resetSettings();
-  ESP.restart();
+  Watchdog_RestartBecause("wifi reset");
 }
 
 void Net_SetTimezone(const char *posix_tz)

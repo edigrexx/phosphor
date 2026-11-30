@@ -4,6 +4,7 @@
 // Pin map and panel setup follow Waveshare's Arduino examples (Examples/Arduino/09_LVGL_V8_Test).
 
 #include "Touch349Board.h"
+#include "../../core/Watchdog.h"
 #include "gadget/Apps.h"
 #include "gadget/Settings.h"
 #include <Preferences.h>
@@ -541,9 +542,7 @@ bool Touch349Board::waitFlush()
   flush_fails_++;
   Serial.printf("display: flush timeout (%d)\n", flush_fails_);
   if (flush_fails_ >= FLUSH_MAX_FAILS) {
-    Serial.println("display: stuck, restarting");
-    delay(50);
-    ESP.restart();
+    Watchdog_RestartBecause("display stuck");
   }
   return false;
 }
