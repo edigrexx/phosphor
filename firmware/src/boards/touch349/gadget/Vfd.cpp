@@ -2,6 +2,7 @@
 
 #include "Vfd.h"
 #include "VfdFont.h"
+#include "CyrFont.h"
 
 namespace vfd {
 
@@ -89,13 +90,19 @@ struct Resolved {
   uint8_t bot;  // accent dots one row below
 };
 
-// Maps a code point onto a glyph of the font: upper case, Turkish accents kept, other accents dropped.
+// Maps a code point onto a glyph of the font: upper case, Turkish and Russian accents kept, other accents dropped.
 static Resolved resolve(uint32_t cp)
 {
   if (cp >= 'a' && cp <= 'z') {
     cp -= 32;
+  } else if (cp >= 0x430 && cp <= 0x44F) {  // а..я
+    cp -= 0x20;
+  } else if (cp == 0x451) {  // ё
+    cp = 0x401;
   }
   switch (cp) {
+    case 0x401: return { 0x415, 0x0A, 0 };            // Ё = Е with two dots
+    case 0x419: return { 0x418, 0x0E, 0 };            // Й = И with a bar
     case 0x11E: case 0x11F: return { 'G', 0x0E, 0 };  // Ğ ğ
     case 0xDC: case 0xFC: return { 'U', 0x0A, 0 };    // Ü ü
     case 0xD6: case 0xF6: return { 'O', 0x0A, 0 };    // Ö ö
@@ -120,6 +127,12 @@ static Resolved resolve(uint32_t cp)
 
 static const uint8_t *vfdRows(uint32_t cp)
 {
+  if (cp >= 0x400 && cp < 0x460) {
+    for (const auto &g : CYR_VFD) {
+      if (g.cp == cp) return g.rows;
+    }
+    return nullptr;
+  }
   for (int i = 0; i < VFD_GLYPH_COUNT; i++) {
     if (VFD_GLYPHS[i].cp == cp) {
       return VFD_GLYPHS[i].rows;

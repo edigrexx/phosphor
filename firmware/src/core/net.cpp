@@ -118,24 +118,49 @@ body{font:16px/1.5 -apple-system,system-ui,sans-serif;max-width:460px;margin:24p
 h1{font-size:20px;margin:0 0 4px}small{color:#6b6860}
 section{background:#fff;border:1px solid #dedbd2;border-radius:10px;padding:14px;margin:16px 0}
 textarea,input[type=text]{width:100%;box-sizing:border-box;font:inherit;padding:8px;border:1px solid #cfccc2;border-radius:6px}
+input[type=time]{font:inherit;font-size:22px;padding:4px 8px;border:1px solid #cfccc2;border-radius:6px}
 button{font:inherit;padding:8px 14px;border:0;border-radius:6px;background:#1d1c1a;color:#fff;margin-top:8px;cursor:pointer}
+button.off{background:#dedbd2;color:#1d1c1a}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}.row button{margin-top:0}
+#al-now{font-weight:600}
 #msg{min-height:1.5em;color:#6b6860}
 a{color:#1d1c1a}
 </style></head><body>
 <h1 id="name">Phosphor</h1><small id="info"></small>
-<section><b>Send text</b>
-<input type="text" id="title" placeholder="Title (optional)" style="margin-top:8px">
-<textarea id="text" rows="4" placeholder="What should the screen say?" style="margin-top:8px"></textarea>
-<button onclick="sendText()">Send</button> <button onclick="post('/clock')">Back to clock</button></section>
-<section><b>Settings</b><br><small>City, language, clock, timers, radio stations, pages</small><br><a href="/settings">Open the settings page</a></section>
+<section><b data-t="alarm">Alarm</b> <small id="al-now"></small>
+<div class="row"><input type="time" id="al-time" step="60"><button onclick="setAlarm()" data-t="set">Set</button>
+<button id="al-on" onclick="alarm(A&&A.alarm_on?'off':'on')"></button></div>
+<div class="row"><button class="off" onclick="alarm('ring')" data-t="test">Test ring</button><button class="off" onclick="alarm('stop')" data-t="stop">Stop</button></div></section>
+<section><b data-t="send">Send text</b>
+<input type="text" id="title" data-p="ptitle" placeholder="Title (optional)" style="margin-top:8px">
+<textarea id="text" rows="4" data-p="ptext" placeholder="What should the screen say?" style="margin-top:8px"></textarea>
+<button onclick="sendText()" data-t="sendb">Send</button> <button onclick="post('/clock')" data-t="back">Back to clock</button></section>
+<section><b data-t="settings">Settings</b><br><small data-t="setsub">City, language, clock, timers, radio stations, pages</small><br><a href="/settings" data-t="open">Open the settings page</a></section>
 <div id="msg"></div>
 <script>
+const RU={alarm:'Будильник',set:'Установить',test:'Проверить звонок',stop:'Остановить',send:'Текст на экран',sendb:'Отправить',back:'Вернуть часы',
+settings:'Настройки',setsub:'Город, язык, часы, таймеры, радиостанции, страницы',open:'Открыть страницу настроек',ptitle:'Заголовок (необязательно)',
+ptext:'Что показать на экране?',sent:'Отправлено',err:'Ошибка: ',on:'включён на',off:'выключен',ring:'звонит',turnOn:'Включить',turnOff:'Выключить',
+done:'Будильник установлен на',hum:'влажность',fw:'прошивка'};
+const EN={sent:'Sent',err:'Error: ',on:'on at',off:'off',ring:'ringing',turnOn:'Turn on',turnOff:'Turn off',done:'Alarm set for',hum:'humidity',fw:'firmware'};
+let T=EN,A=null;
 const $=id=>document.getElementById(id);
 function say(t){$('msg').textContent=t}
-async function post(url,body){const r=await fetch(url,{method:'POST',body});say(r.ok?'Sent':'Error: '+await r.text())}
+async function post(url,body){const r=await fetch(url,{method:'POST',body});say(r.ok?T.sent:T.err+await r.text())}
 function sendText(){const p=new URLSearchParams({text:$('text').value,title:$('title').value});post('/text',p)}
-fetch('/status').then(r=>r.json()).then(s=>{$('name').textContent=s.name+'.local';
-$('info').textContent=`${s.ip} · ${s.temp_c.toFixed(1)}° · ${Math.round(s.humidity)}% humidity · firmware ${s.fw}`});
+function showAlarm(){if(!A)return;$('al-now').textContent=A.ringing?T.ring:A.alarm_on?T.on+' '+A.alarm:T.off;
+$('al-on').textContent=A.alarm_on?T.turnOff:T.turnOn;$('al-on').className=A.alarm_on?'off':'';
+if(document.activeElement!==$('al-time'))$('al-time').value=A.alarm}
+async function alarm(arg,ok){try{const r=await fetch('/cmd',{method:'POST',body:new URLSearchParams({name:'alarm',arg})});
+if(!r.ok)throw new Error(await r.text());A=await r.json();showAlarm();say(ok||'')}catch(e){say(T.err+e.message)}}
+function setAlarm(){const v=$('al-time').value;if(/^\d{2}:\d{2}/.test(v))alarm(v.slice(0,5),T.done+' '+v.slice(0,5))}
+function poll(){fetch('/cmd',{method:'POST',body:new URLSearchParams({name:'state'})}).then(r=>r.json()).then(j=>{A=j;showAlarm()}).catch(()=>{})}
+fetch('/api/settings').then(r=>r.text()).then(t=>{if(/^lang=ru/m.test(t)){T=Object.assign({},EN,RU);document.documentElement.lang='ru';
+document.querySelectorAll('[data-t]').forEach(e=>e.textContent=RU[e.dataset.t]);document.querySelectorAll('[data-p]').forEach(e=>e.placeholder=RU[e.dataset.p])}
+showAlarm()}).catch(()=>{}).then(()=>fetch('/status')).then(r=>r.json()).then(s=>{$('name').textContent=s.name+'.local';
+const air=s.temp_c||s.humidity?` · ${s.temp_c.toFixed(1)}° · ${Math.round(s.humidity)}% ${T.hum}`:'';  // boards without a sensor report 0
+$('info').textContent=`${s.ip}${air} · ${T.fw} ${s.fw}`});
+poll();setInterval(poll,15000);
 </script></body></html>)HTML";
 
 static void sendStatus()

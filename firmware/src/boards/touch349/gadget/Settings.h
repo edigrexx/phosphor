@@ -8,7 +8,7 @@
 //   city=Lisbon
 //   lat=38.7167
 //   lon=-9.1333
-//   lang=tr                 tr | en
+//   lang=ru                 ru | en
 //   h24=1                   24-hour clock
 //   unit=c                  c | f, temperatures (and wind in mph with f)
 //   focus=25  short=5  long=15   pomodoro minutes
@@ -39,7 +39,7 @@ String text();                               // all settings in the file format
 bool apply(const String &body, String &err); // parse, check, save, take effect
 uint32_t version();                          // goes up on every apply (weather refetches, radio reloads)
 
-bool tr();  // Turkish texts on screen, else English
+bool ru();  // Russian texts on screen, else English
 bool h24();
 bool fahrenheit();
 // Night dim: 0 = off, 1 = 22:00-07:00, 2 = 23:00-07:00, 3 = 00:00-08:00. The screen goes down to NIGHT_DIM_PCT.
@@ -72,4 +72,4 @@ void tick();  // main loop: applies a new time zone
 extern const char SETTINGS_PAGE[];
 
 // Pick the text for the current language.
-inline const char *L(const char *en, const char *tr) { return settings::tr() ? tr : en; }
+inline const char *L(const char *en, const char *ru) { return settings::ru() ? ru : en; }

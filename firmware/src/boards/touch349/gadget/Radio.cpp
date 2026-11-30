@@ -286,6 +286,7 @@ static int beep_hz = 0, beep_on_frames = 0, beep_gap_frames = 0, beep_left = 0; 
 static int beep_pos = 0;           // frames into the current beep (negative = still in the gap before it)
 static float beep_phase = 0;
 static volatile uint32_t last_sound_ms = 0;
+static volatile int beep_level_pct = -1;  // -1 = follow volume_pct
 
 static bool beepActive()
 {
@@ -308,7 +309,7 @@ static void beepMix(int16_t *stereo, int frames, bool replace)
   portEXIT_CRITICAL(&beep_mux);
 
   // follows the volume on the same square-law feel as the stream, so a quiet night stays quiet
-  float v = volume_pct / 100.0f;
+  float v = (beep_level_pct >= 0 ? beep_level_pct : volume_pct) / 100.0f;
   float level = max(40.0f, 9000 * v * v);
   float step = 2 * PI * hz / 48000.0f;
   for (int n = 0; n < frames; n++) {
@@ -341,6 +342,8 @@ static void beepMix(int16_t *stereo, int frames, bool replace)
   }
   portEXIT_CRITICAL(&beep_mux);
 }
+
+void Radio_BeepLevel(int pct) { beep_level_pct = pct < 0 ? -1 : constrain(pct, 0, 100); }
 
 void Radio_Beep(int hz, int ms, int count, int gap_ms)
 {

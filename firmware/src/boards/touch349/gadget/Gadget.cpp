@@ -40,25 +40,25 @@ static Preferences prefs;
 // The swipe ring, in order. The key is what "hide=" in the settings file and the web page use.
 struct PageInfo {
   Mode mode;
-  const char *key, *en, *tr;
+  const char *key, *en, *ru;
   bool can_hide;
 };
 static const PageInfo PAGES[] = {
-  { Mode::Clock, "clock", "CLOCK", "SAAT", false },
-  { Mode::Radio, "radio", "RADIO", "RADYO", true },
-  { Mode::Weather, "weather", "WEATHER", "HAVA DURUMU", true },
-  { Mode::Timer, "timer", "TIMER", "SAYAÇ", true },
-  { Mode::Study, "study", "FOCUS", "ODAK", true },
-  { Mode::Hourglass, "hourglass", "HOURGLASS", "KUM SAATİ", true },
-  { Mode::Aquarium, "aquarium", "FISH TANK", "AKVARYUM", true },
-  { Mode::Snow, "snow", "SNOW", "KAR", true },
-  { Mode::Fire, "fire", "FIREPLACE", "ŞÖMİNE", true },
-  { Mode::Sea, "sea", "LIGHTHOUSE", "FENER", true },
-  { Mode::Wave, "wave", "SHIP", "GEMİ", true },
-  { Mode::Lava, "lava", "LAVA LAMP", "LAV LAMBASI", true },
-  { Mode::Tools, "tools", "TOOLS", "ARAÇLAR", true },
-  { Mode::Play, "play", "PLAY", "OYUN", true },
-  { Mode::Settings, "settings", "SETTINGS", "AYARLAR", false },
+  { Mode::Clock, "clock", "CLOCK", "ЧАСЫ", false },
+  { Mode::Radio, "radio", "RADIO", "РАДИО", true },
+  { Mode::Weather, "weather", "WEATHER", "ПОГОДА", true },
+  { Mode::Timer, "timer", "TIMER", "ТАЙМЕР", true },
+  { Mode::Study, "study", "FOCUS", "ФОКУС", true },
+  { Mode::Hourglass, "hourglass", "HOURGLASS", "ПЕСОЧНЫЕ ЧАСЫ", true },
+  { Mode::Aquarium, "aquarium", "FISH TANK", "АКВАРИУМ", true },
+  { Mode::Snow, "snow", "SNOW", "СНЕГ", true },
+  { Mode::Fire, "fire", "FIREPLACE", "КАМИН", true },
+  { Mode::Sea, "sea", "LIGHTHOUSE", "МАЯК", true },
+  { Mode::Wave, "wave", "SHIP", "КОРАБЛЬ", true },
+  { Mode::Lava, "lava", "LAVA LAMP", "ЛАВА-ЛАМПА", true },
+  { Mode::Tools, "tools", "TOOLS", "ИНСТРУМЕНТЫ", true },
+  { Mode::Play, "play", "PLAY", "ИГРЫ", true },
+  { Mode::Settings, "settings", "SETTINGS", "НАСТРОЙКИ", false },
 };
 static constexpr int PAGE_COUNT = sizeof(PAGES) / sizeof(PAGES[0]);
 
@@ -71,35 +71,43 @@ static bool pageInRing(int i)
 }
 static bool pageListed(const PageInfo &p) { return (p.mode != Mode::Play && p.mode != Mode::Tools) || Apps_Count(p.mode) > 0; }
 
-static const char *const WEEKDAYS_TR[] = { "PAZ", "PZT", "SAL", "ÇAR", "PER", "CUM", "CMT" };
+static const char *const WEEKDAYS_RU[] = { "ВС", "ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ" };
 static const char *const WEEKDAYS_EN[] = { "SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT" };
-static const char *const MONTHS_TR[] = { "OCAK", "ŞUBAT", "MART", "NİSAN", "MAYIS", "HAZİRAN",
-                                      "TEMMUZ", "AĞUSTOS", "EYLÜL", "EKİM", "KASIM", "ARALIK" };
+static const char *const MONTHS_RU[] = { "ЯНВАРЯ", "ФЕВРАЛЯ", "МАРТА", "АПРЕЛЯ", "МАЯ", "ИЮНЯ",
+                                      "ИЮЛЯ", "АВГУСТА", "СЕНТЯБРЯ", "ОКТЯБРЯ", "НОЯБРЯ", "ДЕКАБРЯ" };
 static const char *const MONTHS_EN[] = { "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC" };
-static const char *const WEEKDAYS_LONG_TR[] = { "Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi" };
+static const char *const WEEKDAYS_LONG_RU[] = { "Воскресенье", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота" };
 static const char *const WEEKDAYS_LONG_EN[] = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
 static const char *weekdayName(int d, bool long_name = false)
 {
   d = constrain(d, 0, 6);
-  if (long_name) return (settings::tr() ? WEEKDAYS_LONG_TR : WEEKDAYS_LONG_EN)[d];
-  return (settings::tr() ? WEEKDAYS_TR : WEEKDAYS_EN)[d];
+  if (long_name) return (settings::ru() ? WEEKDAYS_LONG_RU : WEEKDAYS_LONG_EN)[d];
+  return (settings::ru() ? WEEKDAYS_RU : WEEKDAYS_EN)[d];
 }
-static const char *monthName(int m) { return (settings::tr() ? MONTHS_TR : MONTHS_EN)[constrain(m, 1, 12) - 1]; }
+static const char *monthName(int m) { return (settings::ru() ? MONTHS_RU : MONTHS_EN)[constrain(m, 1, 12) - 1]; }
 // For the long date of the machine themes, whose fonts have lower case ("Saturday 21 Nov").
-static const char *const MONTHS_TITLE_TR[] = { "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
-                                             "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık" };
+static const char *const MONTHS_TITLE_RU[] = { "янв", "фев", "мар", "апр", "мая", "июн",
+                                             "июл", "авг", "сен", "окт", "ноя", "дек" };
 static const char *const MONTHS_TITLE_EN[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
-static const char *monthTitle(int m) { return (settings::tr() ? MONTHS_TITLE_TR : MONTHS_TITLE_EN)[constrain(m, 1, 12) - 1]; }
+static const char *monthTitle(int m) { return (settings::ru() ? MONTHS_TITLE_RU : MONTHS_TITLE_EN)[constrain(m, 1, 12) - 1]; }
 
 // Alarm
 static bool alarm_on = false;
 static int alarm_h = 7, alarm_m = 30;
 static bool ringing = false;
 static uint32_t ring_start_ms = 0, ring_beep_ms = 0;
-static bool radio_by_alarm = false;
 static int fired_day = -1;
+// The sound: 0 = beeps (the radio pauses while they ring), 1 = the last radio station. Either way it starts quiet and
+// grows to alarm_vol over ALARM_RAMP_MS; what the radio was doing before (on/off, station, volume) comes back after.
+enum AlarmSound : uint8_t { ALARM_BEEPS = 0, ALARM_RADIO = 1 };
+static uint8_t alarm_sound = ALARM_BEEPS;
+static uint8_t alarm_vol = 80;
+static bool radio_was_on = false;
+static int radio_was_station = 0, radio_was_volume = 30;
 #define ALARM_MAX_MS (30 * 60 * 1000UL)
-#define ALARM_RADIO_GRACE_MS 12000
+#define ALARM_RAMP_MS 60000UL
+#define ALARM_RADIO_GRACE_MS 12000  // radio sound: no stream by then, beeps instead
+#define ALARM_BEEP_EVERY_MS 1500
 
 // Volume overlay
 static uint32_t volume_shown_ms = 0;
@@ -108,9 +116,9 @@ static uint32_t volume_shown_ms = 0;
 // One-line banner over the bottom of the page: first-visit hints and prompts. Cleared when the page changes.
 static String banner;
 static uint32_t banner_until_ms = 0;
-static void showBanner(const char *en, const char *tr, uint32_t ms)
+static void showBanner(const char *en, const char *ru, uint32_t ms)
 {
-  banner = settings::tr() ? tr : en;
+  banner = settings::ru() ? ru : en;
   banner_until_ms = millis() + ms;
   state.dirty = true;
 }
@@ -121,24 +129,24 @@ static bool bannerOn() { return banner_until_ms && (int32_t)(banner_until_ms - m
 // bits (bit = Mode value) are kept in NVS ("hints2"); POST /cmd name=hints arg=reset brings them all back.
 struct Hint {
   Mode mode;
-  const char *en, *tr;  // same wording as the Settings > Help pages
+  const char *en, *ru;  // same wording as the Settings > Help pages
 };
 static const Hint HINTS[] = {
-  { Mode::Clock, "TAP THE BELL: ALARM ON/OFF", "ZİLE DOKUN: ALARM AÇ/KAPA" },
-  { Mode::Radio, "TAP: PLAY / STOP", "DOKUN: ÇAL / DURDUR" },
-  { Mode::Weather, "SWIPE LEFT/RIGHT: NEXT PAGE", "SAĞA/SOLA KAYDIR: SAYFA" },
-  { Mode::Timer, "TAP: START / PAUSE", "DOKUN: BAŞLAT / DURAKLAT" },
-  { Mode::Study, "TAP: START / PAUSE", "DOKUN: BAŞLAT / DURAKLAT" },
-  { Mode::Hourglass, "HOURGLASS: TILT TO POUR", "KUM SAATİ: EĞ, KUM AKSIN" },
-  { Mode::Aquarium, "FISH TANK: TAP TO FEED", "AKVARYUM: DOKUN, YEM AT" },
-  { Mode::Snow, "SNOW: TAP OR SHAKE TO STIR", "KAR: DOKUN YA DA SALLA" },
-  { Mode::Fire, "FIREPLACE: TAP, CAT WAKES", "ŞÖMİNE: DOKUN, KEDİ UYANSIN" },
-  { Mode::Sea, "LIGHTHOUSE: TAP, BIG WAVE", "FENER: DOKUN, BÜYÜK DALGA" },
-  { Mode::Wave, "SHIP: TAP THE WATER", "GEMİ: SUYA DOKUN" },
-  { Mode::Lava, "LAVA LAMP: TAP, NEW COLORS", "LAV LAMBASI: DOKUN, YENİ RENK" },
-  { Mode::Tools, "TOOLS: TAP A TILE TO OPEN IT", "ARAÇLAR: DOKUN, AÇILSIN" },
-  { Mode::Play, "PLAY: TAP A TILE TO OPEN IT", "OYUN: DOKUN, AÇILSIN" },
-  { Mode::Settings, "SWIPE UP/DOWN: PICK AN ITEM", "YUKARI/AŞAĞI KAYDIR: SEÇ" },
+  { Mode::Clock, "TAP THE BELL: ALARM ON/OFF", "ЗВОНОК: БУДИЛЬНИК ВКЛ/ВЫКЛ" },
+  { Mode::Radio, "TAP: PLAY / STOP", "НАЖМИ: ИГРАТЬ / СТОП" },
+  { Mode::Weather, "SWIPE LEFT/RIGHT: NEXT PAGE", "ВЛЕВО/ВПРАВО: СТРАНИЦА" },
+  { Mode::Timer, "TAP: START / PAUSE", "НАЖМИ: СТАРТ / ПАУЗА" },
+  { Mode::Study, "TAP: START / PAUSE", "НАЖМИ: СТАРТ / ПАУЗА" },
+  { Mode::Hourglass, "HOURGLASS: TILT TO POUR", "ПЕСОЧНЫЕ ЧАСЫ: НАКЛОНИ" },
+  { Mode::Aquarium, "FISH TANK: TAP TO FEED", "АКВАРИУМ: НАЖМИ, ПОКОРМИ" },
+  { Mode::Snow, "SNOW: TAP OR SHAKE TO STIR", "СНЕГ: НАЖМИ ИЛИ ВСТРЯХНИ" },
+  { Mode::Fire, "FIREPLACE: TAP, CAT WAKES", "КАМИН: НАЖМИ, КОТ ПРОСНЁТСЯ" },
+  { Mode::Sea, "LIGHTHOUSE: TAP, BIG WAVE", "МАЯК: НАЖМИ, БОЛЬШАЯ ВОЛНА" },
+  { Mode::Wave, "SHIP: TAP THE WATER", "КОРАБЛЬ: НАЖМИ НА ВОДУ" },
+  { Mode::Lava, "LAVA LAMP: TAP, NEW COLORS", "ЛАВА-ЛАМПА: НАЖМИ, НОВЫЙ ЦВЕТ" },
+  { Mode::Tools, "TOOLS: TAP A TILE TO OPEN IT", "ИНСТРУМЕНТЫ: НАЖМИ ПЛИТКУ" },
+  { Mode::Play, "PLAY: TAP A TILE TO OPEN IT", "ИГРЫ: НАЖМИ ПЛИТКУ" },
+  { Mode::Settings, "SWIPE UP/DOWN: PICK AN ITEM", "ВВЕРХ/ВНИЗ: ВЫБОР ПУНКТА" },
 };
 static uint32_t hints_seen = 0;
 #define HINT_MS 3000
@@ -160,8 +168,10 @@ static void savePrefs()
   prefs.putBool("al_on", alarm_on);
   prefs.putUChar("al_h", alarm_h);
   prefs.putUChar("al_m", alarm_m);
-  prefs.putUChar("st2", Radio_Station());
-  prefs.putUChar("volume", Radio_Volume());
+  prefs.putUChar("al_snd", alarm_sound);
+  prefs.putUChar("al_vol", alarm_vol);
+  prefs.putUChar("st2", ringing ? radio_was_station : Radio_Station());
+  prefs.putUChar("volume", ringing ? radio_was_volume : Radio_Volume());  // not the alarm's loudness
 }
 
 static int weekday(int y, int m, int d)
@@ -200,19 +210,25 @@ static bool blinkOn(uint32_t period = 500) { return (millis() / period) % 2 == 0
 // Alarm and timer logic
 // ---------------------------------------------------------------------------------------------------------------------
 
+// Puts the radio back the way the alarm found it: volume, and the station playing (or not).
 static void stopAlarm()
 {
+  if (!ringing) return;
   ringing = false;
-  if (radio_by_alarm) {
+  Radio_BeepLevel(-1);
+  Radio_Beep(0, 0);  // cut a beep series short
+  Radio_SetVolume(radio_was_volume);
+  if (radio_was_on) {
+    if (!Radio_On() || Radio_Station() != radio_was_station) Radio_Play(radio_was_station);
+  } else if (Radio_On()) {
     Radio_Stop();
-    Radio_SetVolume(prefs.getUChar("volume", 30));
   }
-  radio_by_alarm = false;
   state.dirty = true;
 }
 
 static void startAlarm()
 {
+  if (ringing) return;
   ringing = true;
   ring_start_ms = millis();
   ring_beep_ms = 0;
@@ -220,10 +236,15 @@ static void startAlarm()
   state.mode = Mode::Clock;
   state.mode_until_ms = 0;
   state.dirty = true;
-  if (!Radio_On()) {
-    radio_by_alarm = true;
-    Radio_Play(Radio_Station());
-    Radio_RampVolume(60000);
+  radio_was_on = Radio_On();
+  radio_was_station = Radio_Station();
+  radio_was_volume = Radio_Volume();
+  if (alarm_sound == ALARM_RADIO) {
+    Radio_SetVolume(alarm_vol);
+    if (!radio_was_on) Radio_Play(radio_was_station);
+    Radio_RampVolume(ALARM_RAMP_MS);  // from quiet up to alarm_vol
+  } else if (radio_was_on) {
+    Radio_Stop();  // paused for the beeps, back in stopAlarm()
   }
 }
 
@@ -372,7 +393,7 @@ static void drawClock(const DateTime &now)
     String date = String(now.day) + " " + monthName(now.month);
     ClockFace face = { hhmm(now), String(weekdayName(wd)) + " " + date,
                        String(weekdayName(wd, true)) + " " + String(now.day) + " " + monthTitle(now.month),
-                       ringing ? String(L("WAKE UP!", "UYAN!")) : two(alarm_h) + ":" + two(alarm_m),
+                       ringing ? String(L("WAKE UP!", "ПОДЪЁМ!")) : two(alarm_h) + ":" + two(alarm_m),
                        alarm_on && (!ringing || blinkOn(300)), ringing, now.second % 2 == 0, state.batt_pct, state.charging,
                        String(weekdayName(wd, true)), String(weekdayName(wd)), date,
                        settings::h24() ? "24H" : now.hour < 12 ? "AM" : "PM",
@@ -406,9 +427,9 @@ static void drawClock(const DateTime &now)
   if (*UpdateCheck_Newer()) {  // a newer release exists (Settings > About has the details)
     static const char *const ARROW[] = { "..#..", ".###.", "#.#.#", "..#..", "..#.." };
     sprite(ARROW, 5, 412, 88, 2, HOT);
-    text(L("NEW", "YENİ"), 428, 88, 2, DIM_INK);
+    text(L("NEW", "НОВ."), 428, 88, 2, DIM_INK);
   }
-  text(ringing ? L("WAKE UP!", "UYAN!") : "ALARM", 512, 96, 2, alarm_lit ? HOT_INK : GHOST_INK);
+  text(ringing ? L("WAKE UP!", "ПОДЪЁМ!") : "ALARM", 512, 96, 2, alarm_lit ? HOT_INK : GHOST_INK);
   String at = two(alarm_h) + ":" + two(alarm_m);
   seg(at.c_str(), 492, 120, 24, 40, 5, 5, alarm_on ? HOT_INK : Ink{ DIM });
   drawBatteryBadge(now);
@@ -417,7 +438,7 @@ static void drawClock(const DateTime &now)
 static void drawVolumeBar(int x, int y)
 {
   int v = Radio_Volume();
-  int end = text(L("VOL", "SES"), x, y, 2, LIT_INK) + 10;
+  int end = text(L("VOL", "ЗВУК"), x, y, 2, LIT_INK) + 10;
   for (int i = 0; i < 20; i++) {
     bool on = v >= (i + 1) * 5;
     if (on) rect(end + i * 12 - 1, y - 1, 10, 16, HALO);
@@ -445,14 +466,14 @@ static void drawRadio(const DateTime &now)
     f.playing = rs == RadioState::Playing; f.failed = rs == RadioState::Failed;
     f.station_index = st; f.station_count = settings::stationCount();
     f.show_volume = volume_shown_ms && millis() - volume_shown_ms < VOLUME_SHOW_MS;
-    f.volume = Radio_Volume(); f.volume_label = L("VOL", "SES");
+    f.volume = Radio_Volume(); f.volume_label = L("VOL", "ЗВУК");
     f.group = s.group; f.groups = settings::groupCount();
     for (int i = 0; i < f.groups; i++) { f.genres[i] = settings::group(i).key; f.genres[i].toUpperCase(); }
     switch (rs) {
-      case RadioState::Off: f.line = L("STOPPED: TAP TO PLAY", "DURDU · DOKUN: ÇAL"); break;  // 20 machine cells fit beside the companion
-      case RadioState::Connecting: f.line = String(L("CONNECTING", "BAĞLANIYOR")) + String("...").substring(0, (millis() / 400) % 4); break;
-      case RadioState::Failed: f.line = L("NO SIGNAL: TAP AGAIN", "BAĞLANAMADI · DOKUN"); break;
-      case RadioState::Playing: f.line = Radio_Title(); if (!f.line.length()) f.line = L("LIVE", "CANLI YAYIN"); break;
+      case RadioState::Off: f.line = L("STOPPED: TAP TO PLAY", "СТОП · НАЖМИ: ИГРАТЬ"); break;  // 20 machine cells fit beside the companion
+      case RadioState::Connecting: f.line = String(L("CONNECTING", "ПОДКЛЮЧЕНИЕ")) + String("...").substring(0, (millis() / 400) % 4); break;
+      case RadioState::Failed: f.line = L("NO SIGNAL: TAP AGAIN", "НЕТ СИГНАЛА · НАЖМИ"); break;
+      case RadioState::Playing: f.line = Radio_Title(); if (!f.line.length()) f.line = L("LIVE", "ПРЯМОЙ ЭФИР"); break;
     }
     radio_world = true;
     RadioFaces_Draw(f);
@@ -477,15 +498,15 @@ static void drawRadio(const DateTime &now)
     String line;
     Ink ink = DIM_INK;
     switch (rs) {
-      case RadioState::Off: line = L("STOPPED · TAP TO PLAY", "DURDU · ÇALMAK İÇİN DOKUN"); break;
-      case RadioState::Connecting: line = String(L("CONNECTING", "BAĞLANIYOR")) + String("...").substring(0, (millis() / 400) % 4); break;
+      case RadioState::Off: line = L("STOPPED · TAP TO PLAY", "СТОП · НАЖМИ: ИГРАТЬ"); break;
+      case RadioState::Connecting: line = String(L("CONNECTING", "ПОДКЛЮЧЕНИЕ")) + String("...").substring(0, (millis() / 400) % 4); break;
       case RadioState::Failed:
-        line = L("NO SIGNAL · TAP TO RETRY", "BAĞLANAMADI · TEKRAR DOKUN");
+        line = L("NO SIGNAL · TAP TO RETRY", "НЕТ СИГНАЛА · НАЖМИ ЕЩЁ");
         ink = HOT_INK;
         break;
       case RadioState::Playing:
         line = Radio_Title();
-        if (!line.length()) line = L("LIVE", "CANLI YAYIN");
+        if (!line.length()) line = L("LIVE", "ПРЯМОЙ ЭФИР");
         break;
     }
     int w = textWidth(line.c_str(), 2), box = right + 12 - 16;
@@ -811,7 +832,7 @@ static void drawWeather()
   if (theme::current() != theme::VFD) {
     WeatherFace f;
     f.weather = w; f.day = sky_force >= 0 ? !sky_night : w.day; f.sky = sky_force >= 0 ? (Sky)sky_force : w.valid ? w.sky : Sky::Unknown;
-    f.condition = f.sky != Sky::Unknown ? Weather_SkyName(f.sky) : L("WAIT", "BEKLE");
+    f.condition = f.sky != Sky::Unknown ? Weather_SkyName(f.sky) : L("WAIT", "ЖДИТЕ");
     for (int i = 0; i < 3; i++) f.days[i] = weekdayName(w.next[i].weekday);
     WeatherFaces_Draw(f);
     return;
@@ -833,19 +854,19 @@ static void drawWeather()
 
   Sky s = sky_force >= 0 ? (Sky)sky_force : w.valid ? w.sky : Sky::Unknown;
   bool day = sky_force >= 0 ? !sky_night : w.day;
-  const char *cond = s != Sky::Unknown ? Weather_SkyName(s) : L("WAIT", "BEKLE");
-  String hum = settings::tr() ? "%" + String(w.humidity) : String(w.humidity) + "%";
+  const char *cond = s != Sky::Unknown ? Weather_SkyName(s) : L("WAIT", "ЖДИТЕ");
+  String hum = String(w.humidity) + "%";
   if (glyphCount(cond) <= 6) {
     // short sky name in big letters, humidity and wind beside it
     text(cond, 20, 132, 3, 2, LIT_INK);
     if (w.valid) {
-      text((String(L("HUM ", "NEM ")) + hum).c_str(), 140, 126, 2, DIM_INK);
-      text((String(L("WIND ", "RÜZGAR ")) + String(w.wind)).c_str(), 140, 150, 2, DIM_INK);
+      text((String(L("HUM ", "ВЛАЖН. ")) + hum).c_str(), 140, 126, 2, DIM_INK);
+      text((String(L("WIND ", "ВЕТЕР ")) + String(w.wind)).c_str(), 140, 150, 2, DIM_INK);
     }
   } else {
     // long name ("PARTLY CLOUDY") takes the line; humidity and wind go under it
     text(cond, 20, 126, 2, LIT_INK);
-    if (w.valid) text((hum + "  " + String(w.wind) + (settings::fahrenheit() ? " MPH" : L(" KM/H", " KM/SA"))).c_str(), 20, 150, 2, DIM_INK);
+    if (w.valid) text((hum + "  " + String(w.wind) + (settings::fahrenheit() ? " MPH" : L(" KM/H", " КМ/Ч"))).c_str(), 20, 150, 2, DIM_INK);
   }
 
   drawSky(s, day);
@@ -861,7 +882,7 @@ static void drawWeather()
 }
 
 static const int8_t COUNT_STEPS[] = { -1, 1, 5, 10 };
-static const char *const COUNT_LABELS_TR[] = { "-1 DK", "+1 DK", "+5 DK", "+10 DK", "SIFIR" };
+static const char *const COUNT_LABELS_RU[] = { "-1 МИН", "+1 МИН", "+5 МИН", "+10 МИН", "СБРОС" };
 static const char *const COUNT_LABELS_EN[] = { "-1 MIN", "+1 MIN", "+5 MIN", "+10 MIN", "RESET" };
 
 static void drawTimer()
@@ -877,34 +898,34 @@ static void drawTimer()
   if (theme::current() != theme::VFD) {
     TimerFace f;
     f.digits = digits;
-    f.title = L("TIMER", "SAYAÇ");
+    f.title = L("TIMER", "ТАЙМЕР");
     f.launch_ms = done ? millis() - egg_done_ms : 0;
-    f.setting = String(L("SET ", "AYAR ")) + mss(egg_set_s);
+    f.setting = String(L("SET ", "УСТ. ")) + mss(egg_set_s);
     f.running = running; f.paused = phase == Phase::Paused; f.done = done;
     f.visible = show && (!done || blinkOn(300));
-    f.state = running ? L("RUNNING", "SAYIYOR") : f.paused ? L("PAUSED", "DURDU") :
-              done ? L("TIME'S UP!", "SÜRE DOLDU!") : egg_set_s ? L("TAP: START", "DOKUN: BAŞLA") : L("PICK A TIME", "SÜRE SEÇ");
+    f.state = running ? L("RUNNING", "ИДЁТ") : f.paused ? L("PAUSED", "ПАУЗА") :
+              done ? L("TIME'S UP!", "ГОТОВО!") : egg_set_s ? L("TAP: START", "ЖМИ: СТАРТ") : L("PICK A TIME", "ВЫБЕРИ ВРЕМЯ");
     int32_t total = max<int32_t>(1, egg_set_s * 1000);
     f.progress = phase == Phase::Idle ? 0 : done ? 604 : constrain((int)(604 * (1 - (float)eggLeftMs()/total)),0,604);
-    for (int i=0;i<5;i++) f.buttons[i] = (settings::tr() ? COUNT_LABELS_TR : COUNT_LABELS_EN)[i];
+    for (int i=0;i<5;i++) f.buttons[i] = (settings::ru() ? COUNT_LABELS_RU : COUNT_LABELS_EN)[i];
     if (TimerFaces_Draw(f)) return;
   }
   clear();
   seg(digits.c_str(), 20, 12, 70, 100, 12, 12, big);
   Rocket_Draw(done, done ? millis() - egg_done_ms : 0);
 
-  text(L("TIMER", "SAYAÇ"), 470, 16, 3, 2, LIT_INK);
-  text((String(L("SET ", "AYAR ")) + mss(egg_set_s)).c_str(), 470, 50, 2, DIM_INK);
-  const char *l1 = egg_set_s ? L("TAP: START", "DOKUN: BAŞLA") : L("PICK A TIME", "SÜRE SEÇ");
+  text(L("TIMER", "ТАЙМЕР"), 470, 16, 3, 2, LIT_INK);
+  text((String(L("SET ", "УСТ. ")) + mss(egg_set_s)).c_str(), 470, 50, 2, DIM_INK);
+  const char *l1 = egg_set_s ? L("TAP: START", "ЖМИ: СТАРТ") : L("PICK A TIME", "ВЫБЕРИ ВРЕМЯ");
   Ink ink = GHOST_INK;
   if (running) {
-    l1 = L("RUNNING", "SAYIYOR");
+    l1 = L("RUNNING", "ИДЁТ");
     ink = LIT_INK;
   } else if (phase == Phase::Paused) {
-    l1 = L("PAUSED", "DURDU");
+    l1 = L("PAUSED", "ПАУЗА");
     ink = DIM_INK;
   } else if (done) {
-    l1 = L("TIME'S UP!", "SÜRE DOLDU!");
+    l1 = L("TIME'S UP!", "ГОТОВО!");
     ink = HOT_INK;
   }
   text(l1, 470, 84, 2, ink);
@@ -920,7 +941,7 @@ static void drawTimer()
 
   for (int i = 0; i < 5; i++) {
     int x = 16 + i * 122;
-    const char *n = (settings::tr() ? COUNT_LABELS_TR : COUNT_LABELS_EN)[i];
+    const char *n = (settings::ru() ? COUNT_LABELS_RU : COUNT_LABELS_EN)[i];
     frame(x, 136, 116, 28, i == 4 ? GHOST : DIM);
     text(n, x + 58 - textWidth(n, 2) / 2, 143, 2, i == 4 ? DIM_INK : LIT_INK);
   }
@@ -943,6 +964,8 @@ void Gadget_Begin(uint16_t *canvas, I2cMasterBus *bus, void (*amp)(bool))
   alarm_on = prefs.getBool("al_on", false);
   alarm_h = prefs.getUChar("al_h", 7);
   alarm_m = prefs.getUChar("al_m", 30);
+  alarm_sound = prefs.getUChar("al_snd", ALARM_BEEPS) == ALARM_RADIO ? ALARM_RADIO : ALARM_BEEPS;
+  alarm_vol = constrain(prefs.getUChar("al_vol", 80), 10, 100);
   egg_set_s = constrain(prefs.getUShort("egg", 600), 0, 99 * 60);
   Radio_Begin(bus, amp);
   Radio_SetVolume(prefs.getUChar("volume", 30));
@@ -1010,7 +1033,7 @@ static void hintTick()
         if (h.mode != state.mode) continue;
         hints_seen |= bit;
         prefs.putUInt("hints2", hints_seen);
-        showBanner(h.en, h.tr, HINT_MS);
+        showBanner(h.en, h.ru, HINT_MS);
       }
     }
     state.dirty = true;
@@ -1063,7 +1086,7 @@ static void dimTick(const DateTime &now)
              millis() > 30000 && !ringing && !bannerOn() && board().displayOn() != 0) {
     lowbatt_armed = false;  // one question per battery session
     banner_prompt = true;
-    showBanner("LOW BATTERY: DIM SCREEN? TAP = YES", "PİL AZ: EKRAN KISILSIN MI? DOKUN = EVET", LOW_BATT_PROMPT_MS);
+    showBanner("LOW BATTERY: DIM SCREEN? TAP = YES", "МАЛО ЗАРЯДА: ПРИГЛУШИТЬ? НАЖМИ = ДА", LOW_BATT_PROMPT_MS);
   }
 }
 
@@ -1083,10 +1106,14 @@ void Gadget_Tick(const DateTime &now)
     uint32_t t = millis() - ring_start_ms;
     if (t > ALARM_MAX_MS) {
       stopAlarm();
-    } else if ((!radio_by_alarm || Radio_State() != RadioState::Playing) && t > ALARM_RADIO_GRACE_MS &&
-               millis() - ring_beep_ms > 2000) {
-      ring_beep_ms = millis();  // no stream: plain beeps
-      Radio_Beep(1046, 140, 3, 90);
+    } else {
+      bool beeps = alarm_sound == ALARM_BEEPS || (Radio_State() != RadioState::Playing && t > ALARM_RADIO_GRACE_MS);
+      if (beeps && millis() - ring_beep_ms > ALARM_BEEP_EVERY_MS) {
+        ring_beep_ms = millis();
+        uint32_t r = min<uint32_t>(t, ALARM_RAMP_MS);
+        Radio_BeepLevel(10 + (int)((alarm_vol - 10) * r / ALARM_RAMP_MS));  // 10% growing to alarm_vol
+        Radio_Beep(1046, 110, 4, 70);
+      }
     }
   }
   for (int i = 0; i < PAGE_COUNT; i++) {  // the page on screen was just hidden (web settings): back to the clock
@@ -1422,6 +1449,10 @@ String Gadget_Command(const String &name, const String &arg)
   } else if (name == "alarm") {
     if (arg == "on" || arg == "off") {
       alarm_on = arg == "on";
+    } else if (arg.startsWith("sound=")) {  // beep | radio
+      alarm_sound = arg.endsWith("radio") ? ALARM_RADIO : ALARM_BEEPS;
+    } else if (arg.startsWith("vol=")) {  // loudest point of the ramp, 10..100
+      alarm_vol = constrain(arg.substring(4).toInt(), 10, 100);
     } else if (arg.indexOf(':') > 0) {
       alarm_h = constrain(arg.toInt(), 0, 23);
       alarm_m = constrain(arg.substring(arg.indexOf(':') + 1).toInt(), 0, 59);
@@ -1478,12 +1509,12 @@ String Gadget_Command(const String &name, const String &arg)
   title.replace("\"", "'");
   float ax, ay, az;
   Motion_Raw(ax, ay, az);
-  char json[720];
+  char json[900];
   snprintf(json, sizeof(json),
            "{\"theme\":\"%s\",\"natural_scenes\":%s,\"radio\":\"%s\",\"station\":%d,\"station_name\":\"%s\",\"title\":\"%s\",\"volume\":%d,"
-           "\"alarm\":\"%02d:%02d\",\"alarm_on\":%s,\"ringing\":%s,\"timer\":\"%s\",\"timer_state\":%d,\"accel\":[%.2f,%.2f,%.2f],%s}",
+           "\"alarm\":\"%02d:%02d\",\"alarm_on\":%s,\"alarm_sound\":\"%s\",\"alarm_vol\":%d,\"ringing\":%s,\"timer\":\"%s\",\"timer_state\":%d,\"accel\":[%.2f,%.2f,%.2f],%s}",
            theme::def().key, theme::naturalScenes() ? "true" : "false", RS[(int)Radio_State()], Radio_Station(), settings::station(Radio_Station()).name.c_str(), title.c_str(), Radio_Volume(), alarm_h,
-           alarm_m, alarm_on ? "true" : "false", ringing ? "true" : "false", mss((eggLeftMs() + 999) / 1000).c_str(), (int)phase, ax, ay, az, RadioFace_Status().c_str());
+           alarm_m, alarm_on ? "true" : "false", alarm_sound == ALARM_RADIO ? "radio" : "beep", alarm_vol, ringing ? "true" : "false", mss((eggLeftMs() + 999) / 1000).c_str(), (int)phase, ax, ay, az, RadioFace_Status().c_str());
   return json;
 }
 
@@ -1506,7 +1537,7 @@ int Gadget_PageCount()
 const char *Gadget_PageName(int i)
 {
   int k = listedPage(i);
-  return k < 0 ? "" : L(PAGES[k].en, PAGES[k].tr);
+  return k < 0 ? "" : L(PAGES[k].en, PAGES[k].ru);
 }
 
 bool Gadget_PageCanHide(int i)

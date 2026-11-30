@@ -38,15 +38,15 @@ static Sky skyFromCode(int code)
 const char *Weather_SkyName(Sky s)
 {
   switch (s) {
-    case Sky::Clear: return L("CLEAR", "AÇIK");
-    case Sky::PartCloud: return L("PARTLY CLOUDY", "PARÇALI");
-    case Sky::Cloud: return L("CLOUDY", "BULUTLU");
-    case Sky::Fog: return L("FOG", "SİSLİ");
-    case Sky::Drizzle: return L("DRIZZLE", "ÇİSELEME");
-    case Sky::Rain: return L("RAIN", "YAĞMUR");
-    case Sky::Shower: return L("SHOWERS", "SAĞANAK");
-    case Sky::Snow: return L("SNOW", "KAR");
-    case Sky::Storm: return L("STORM", "FIRTINA");
+    case Sky::Clear: return L("CLEAR", "ЯСНО");
+    case Sky::PartCloud: return L("PARTLY CLOUDY", "МАЛООБЛАЧНО");
+    case Sky::Cloud: return L("CLOUDY", "ПАСМУРНО");
+    case Sky::Fog: return L("FOG", "ТУМАН");
+    case Sky::Drizzle: return L("DRIZZLE", "МОРОСЬ");
+    case Sky::Rain: return L("RAIN", "ДОЖДЬ");
+    case Sky::Shower: return L("SHOWERS", "ЛИВЕНЬ");
+    case Sky::Snow: return L("SNOW", "СНЕГ");
+    case Sky::Storm: return L("STORM", "ГРОЗА");
     default: return "---";
   }
 }

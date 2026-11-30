@@ -17,12 +17,47 @@ static constexpr int MARGIN = 20;
 // Set by each public entry point; the drawing helpers below share it.
 static U8G2 *u8g2 = nullptr;
 
+// U8g2's Helvetica has no Cyrillic. With Russian on, or Cyrillic in a pushed message, setFont() swaps each Helvetica
+// for an X11 / Inconsolata font of about the same size that has it.
+static bool cyr = false;
+
+static bool hasCyrillic(const String &s)
+{
+  for (size_t i = 0; i < s.length(); i++) {
+    uint8_t c = s[i];
+    if (c == 0xD0 || c == 0xD1) return true;  // lead bytes of U+0400..U+047F
+  }
+  return false;
+}
+
+static void setFont(const uint8_t *latin)
+{
+  struct Pair {
+    const uint8_t *latin, *cyr;
+  };
+  static const Pair PAIRS[] = {
+    { u8g2_font_helvB24_te, u8g2_font_inr24_t_cyrillic }, { u8g2_font_helvB18_te, u8g2_font_10x20_t_cyrillic },
+    { u8g2_font_helvB14_te, u8g2_font_9x15_t_cyrillic },  { u8g2_font_helvB12_te, u8g2_font_8x13_t_cyrillic },
+    { u8g2_font_helvR12_te, u8g2_font_8x13_t_cyrillic },  { u8g2_font_helvB10_te, u8g2_font_7x13_t_cyrillic },
+    { u8g2_font_helvR10_te, u8g2_font_7x13_t_cyrillic },  { u8g2_font_6x13_te, u8g2_font_6x13_t_cyrillic },
+  };
+  if (cyr) {
+    for (const Pair &p : PAIRS) {
+      if (p.latin == latin) {
+        u8g2->setFont(p.cyr);
+        return;
+      }
+    }
+  }
+  u8g2->setFont(latin);
+}
+
 static const char *WEEKDAYS_EN[] = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
 static const char *MONTHS_EN[] = { "January", "February", "March", "April", "May", "June",
                                    "July", "August", "September", "October", "November", "December" };
-static const char *WEEKDAYS_TR[] = { "Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi" };
-static const char *MONTHS_TR[] = { "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
-                                "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık" };
+static const char *WEEKDAYS_RU[] = { "Воскресенье", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота" };
+static const char *MONTHS_RU[] = { "января", "февраля", "марта", "апреля", "мая", "июня",
+                                "июля", "августа", "сентября", "октября", "ноября", "декабря" };
 
 // Largest first; the message page picks the biggest one that fits.
 static const uint8_t *MESSAGE_FONTS[] = { u8g2_font_helvB24_te, u8g2_font_helvB18_te, u8g2_font_helvB14_te,
@@ -52,7 +87,7 @@ static void drawBattery(int x, int y)
   u8g2->drawBox(x + 2, y + 2, (30 * level) / 100, 12);
   char text[8];
   snprintf(text, sizeof(text), "%d%%", level);
-  u8g2->setFont(u8g2_font_helvB12_te);
+  setFont(u8g2_font_helvB12_te);
   u8g2->drawUTF8(x - u8g2->getUTF8Width(text) - 6, y + 14, text);
   if (state.charging) {  // a small bolt over the cell, in the background colour so it cuts out of the fill
     u8g2->setDrawColor(2);
@@ -90,7 +125,7 @@ static int drawWifi(int right, int y)
 static void drawStatus(int y)
 {
   drawBattery(W - MARGIN - 38, y);
-  u8g2->setFont(u8g2_font_helvB12_te);
+  setFont(u8g2_font_helvB12_te);
   char pct[8];
   snprintf(pct, sizeof(pct), "%d%%", max(state.batt_pct, 0));
   int battery_left = W - MARGIN - 38 - u8g2->getUTF8Width(pct) - 6;
@@ -99,7 +134,7 @@ static void drawStatus(int y)
 
 static void drawHeader(const char *title)
 {
-  u8g2->setFont(u8g2_font_helvB14_te);
+  setFont(u8g2_font_helvB14_te);
   u8g2->drawUTF8(MARGIN, 28, title);
   drawStatus(12);
   u8g2->drawHLine(MARGIN, 38, W - 2 * MARGIN);
@@ -109,17 +144,17 @@ static void drawClockPage(const DateTime &now)
 {
   char text[48];
 
-  u8g2->setFont(u8g2_font_logisoso92_tn);
+  setFont(u8g2_font_logisoso92_tn);
   snprintf(text, sizeof(text), "%02d:%02d", now.hour, now.minute);
   u8g2->drawStr(MARGIN, 128, text);
   int right_x = MARGIN + u8g2->getStrWidth(text) + 44;
 
   drawStatus(12);
 
-  u8g2->setFont(u8g2_font_helvB24_te);
-  u8g2->drawUTF8(right_x, 86, (settings::tr() ? WEEKDAYS_TR : WEEKDAYS_EN)[weekday(now.year, now.month, now.day)]);
-  u8g2->setFont(u8g2_font_helvB18_te);
-  snprintf(text, sizeof(text), "%d %s %d", now.day, (settings::tr() ? MONTHS_TR : MONTHS_EN)[now.month - 1], now.year);
+  setFont(u8g2_font_helvB24_te);
+  u8g2->drawUTF8(right_x, 86, (settings::ru() ? WEEKDAYS_RU : WEEKDAYS_EN)[weekday(now.year, now.month, now.day)]);
+  setFont(u8g2_font_helvB18_te);
+  snprintf(text, sizeof(text), "%d %s %d", now.day, (settings::ru() ? MONTHS_RU : MONTHS_EN)[now.month - 1], now.year);
   u8g2->drawUTF8(right_x, 116, text);
 
   int bar_w = W - 2 * MARGIN;
@@ -131,8 +166,8 @@ static void drawInfoPage(const DateTime &now)
 {
   char text[80];
 
-  drawHeader("Sistem");
-  u8g2->setFont(u8g2_font_6x13_te);
+  drawHeader(L("System", "Система"));
+  setFont(u8g2_font_6x13_te);
 
   int y = 62;
   int x = MARGIN;
@@ -145,31 +180,31 @@ static void drawInfoPage(const DateTime &now)
   };
 
   snprintf(text, sizeof(text), "%s.local", state.name.c_str());
-  row(L("Name", "Ad"), text);
+  row(L("Name", "Имя"), text);
   if (Net_Connected()) {
     snprintf(text, sizeof(text), "%s  (%d dBm)", Net_Ip().c_str(), Net_Rssi());
   } else {
-    snprintf(text, sizeof(text), "%s", L("not connected", "bağlı değil"));
+    snprintf(text, sizeof(text), "%s", L("not connected", "нет связи"));
   }
   row("Wi-Fi", text);
-  row(L("Firmware", "Yazılım"), FW_VERSION);
+  row(L("Firmware", "Прошивка"), FW_VERSION);
   snprintf(text, sizeof(text), "ESP32-S3 rev %d, %lu MHz", ESP.getChipRevision(), (unsigned long)ESP.getCpuFreqMHz());
-  row(L("Chip", "Çip"), text);
+  row(L("Chip", "Чип"), text);
   snprintf(text, sizeof(text), "%04d-%02d-%02d %02d:%02d:%02d", now.year, now.month, now.day, now.hour, now.minute, now.second);
-  row(L("Time", "Saat"), text);
+  row(L("Time", "Время"), text);
 
   y = 62;
   x = W / 2 + 10;
-  snprintf(text, sizeof(text), settings::tr() ? "%u / %u KB boş" : "%u / %u KB free", (unsigned)(ESP.getFreePsram() / 1024), (unsigned)(ESP.getPsramSize() / 1024));
+  snprintf(text, sizeof(text), settings::ru() ? "%u / %u КБ своб." : "%u / %u KB free", (unsigned)(ESP.getFreePsram() / 1024), (unsigned)(ESP.getPsramSize() / 1024));
   row("PSRAM", text);
-  snprintf(text, sizeof(text), settings::tr() ? "%u KB boş" : "%u KB free", (unsigned)(ESP.getFreeHeap() / 1024));
+  snprintf(text, sizeof(text), settings::ru() ? "%u КБ своб." : "%u KB free", (unsigned)(ESP.getFreeHeap() / 1024));
   row("Heap", text);
-  snprintf(text, sizeof(text), "%.2f V (%%%d)", state.batt_v, state.batt_pct);
-  row(L("Battery", "Pil"), text);
-  snprintf(text, sizeof(text), settings::tr() ? "%lu dk" : "%lu min", (unsigned long)(millis() / 60000));
-  row(L("Uptime", "Açık süre"), text);
+  snprintf(text, sizeof(text), "%.2f V (%d%%)", state.batt_v, state.batt_pct);
+  row(L("Battery", "Батарея"), text);
+  snprintf(text, sizeof(text), settings::ru() ? "%lu мин" : "%lu min", (unsigned long)(millis() / 60000));
+  row(L("Uptime", "Работает"), text);
 
-  u8g2->drawUTF8(MARGIN, 160, L("Tap: next page · PWR: screen on/off · BOOT: brightness, hold 5 s: reset Wi-Fi", "Dokun: sonraki sayfa · PWR: ekran aç/kapa · BOOT: parlaklık, 5 sn: Wi-Fi sıfırla"));
+  u8g2->drawUTF8(MARGIN, 162, L("Tap: next page · PWR: screen on/off · BOOT: brightness, hold 5 s: reset Wi-Fi", "Касание: след. страница | PWR: экран вкл/выкл | BOOT: яркость, 5 с: сброс Wi-Fi"));
 }
 
 // Word-wraps text for the current font. Returns the line count, or -1 if it needs more than max_lines.
@@ -225,7 +260,7 @@ static void drawMessagePage()
   int line_h = 0;
   const int font_count = sizeof(MESSAGE_FONTS) / sizeof(MESSAGE_FONTS[0]);
   for (int f = 0; f < font_count; f++) {
-    u8g2->setFont(MESSAGE_FONTS[f]);
+    setFont(MESSAGE_FONTS[f]);
     line_h = u8g2->getAscent() - u8g2->getDescent() + 6;
     int max_lines = min((bottom - top) / line_h, MAX_LINES);
     count = wrapText(state.message, max_w, lines, max_lines);
@@ -252,8 +287,8 @@ static void drawMessagePage()
     y += line_h;
   }
 
-  u8g2->setFont(u8g2_font_6x13_te);
-  drawCentered(166, L("Tap: back to the clock", "Dokun: saate dön"));
+  setFont(u8g2_font_6x13_te);
+  drawCentered(166, L("Tap: back to the clock", "Касание: к часам"));
 }
 
 void Touch349Board::render(const DateTime &now)
@@ -268,6 +303,7 @@ void Touch349Board::render(const DateTime &now)
     return;
   }
   u8g2 = page_.u8g2();
+  cyr = settings::ru() || (state.mode == Mode::Message && (hasCyrillic(state.message) || hasCyrillic(state.message_title)));
   u8g2->clearBuffer();
   u8g2->setDrawColor(1);
   switch (state.mode) {
@@ -293,8 +329,9 @@ void Touch349Board::drawLevelOverlay(const uint16_t *under)
   const int seg_w = 60, seg_h = 26, gap = 8, value_gap = 28;
   const int meter_w = LEVEL_COUNT * seg_w + (LEVEL_COUNT - 1) * gap;
   u8g2 = page_.u8g2();
-  u8g2->setFont(u8g2_font_helvB24_te);
-  const int value_w = u8g2->getUTF8Width("%100");  // a fixed slot, so the meter never shifts between levels
+  cyr = settings::ru();
+  setFont(u8g2_font_helvB24_te);
+  const int value_w = u8g2->getUTF8Width("100%");  // a fixed slot, so the meter never shifts between levels
   const int left = (W - (meter_w + value_gap + value_w)) / 2;
   const int top = 84;
   int lit = 0;
@@ -316,14 +353,14 @@ void Touch349Board::drawLevelOverlay(const uint16_t *under)
   page_.paint(scratch_, AMBER);
 
   u8g2->clearBuffer();
-  u8g2->setFont(u8g2_font_helvB10_te);
-  u8g2->drawUTF8(left, top - 14, "PARLAKLIK");
+  setFont(u8g2_font_helvB10_te);
+  u8g2->drawUTF8(left, top - 14, L("BRIGHTNESS", "ЯРКОСТЬ"));
   page_.paint(scratch_, DIM);
 
   char value[8];
-  snprintf(value, sizeof(value), "%%%d", brightness_pct_);
+  snprintf(value, sizeof(value), "%d%%", brightness_pct_);
   u8g2->clearBuffer();
-  u8g2->setFont(u8g2_font_helvB24_te);
+  setFont(u8g2_font_helvB24_te);
   u8g2->drawUTF8(left + meter_w + value_gap, top + seg_h - 1, value);  // baseline on the segments' bottom edge
   page_.paint(scratch_, INK);
 }
@@ -348,28 +385,29 @@ void Touch349Board::showSetup(const char *ap_name)
 {
   setDisplayOn(true);  // the portal needs someone to read it
   u8g2 = page_.u8g2();
+  cyr = settings::ru();
   u8g2->clearBuffer();
   u8g2->setDrawColor(1);
-  u8g2->setFont(u8g2_font_helvB18_te);
-  u8g2->drawUTF8(MARGIN, 30, L("Wi-Fi setup", "Wi-Fi kurulumu"));
+  setFont(u8g2_font_helvB18_te);
+  u8g2->drawUTF8(MARGIN, 30, L("Wi-Fi setup", "Настройка Wi-Fi"));
   u8g2->drawHLine(MARGIN, 40, W - 2 * MARGIN);
 
-  u8g2->setFont(u8g2_font_helvR10_te);
+  setFont(u8g2_font_helvR10_te);
   int y = 64;
-  u8g2->drawUTF8(MARGIN, y, L("1. Join this network with your phone, or scan the QR code:", "1. Telefonla bu ağa bağlan, ya da QR kodu okut:"));
+  u8g2->drawUTF8(MARGIN, y, L("1. Join this network with your phone, or scan the QR code:", "1. Подключитесь к этой сети с телефона или по QR-коду:"));
   y += 20;
-  u8g2->setFont(u8g2_font_helvB12_te);
+  setFont(u8g2_font_helvB12_te);
   u8g2->drawUTF8(MARGIN + 14, y, ap_name);
   y += 22;
-  u8g2->setFont(u8g2_font_helvR10_te);
-  u8g2->drawUTF8(MARGIN, y, L("2. On the page that opens: Configure WiFi, pick your network, enter its password", "2. Açılan sayfada Configure WiFi, ağını seç, şifreni gir"));
+  setFont(u8g2_font_helvR10_te);
+  u8g2->drawUTF8(MARGIN, y, L("2. On the page that opens: Configure WiFi, pick your network, enter its password", "2. На открывшейся странице: Configure WiFi, сеть, пароль"));
   y += 20;
-  u8g2->drawUTF8(MARGIN, y, L("3. Device name, e.g. desk (then open desk.local/settings)", "3. Cihaz adı, ör. masa (sonra masa.local/settings)"));
+  u8g2->drawUTF8(MARGIN, y, L("3. Device name, e.g. desk (then open desk.local/settings)", "3. Имя устройства, напр. desk (затем desk.local/settings)"));
   y += 20;
-  u8g2->drawUTF8(MARGIN, y, "4. Save");
+  u8g2->drawUTF8(MARGIN, y, L("4. Save", "4. Нажмите Save"));
 
-  u8g2->setFont(u8g2_font_6x13_te);
-  u8g2->drawUTF8(MARGIN, 162, L("If no page opens, go to 192.168.4.1 in a browser", "Sayfa açılmazsa tarayıcıda: 192.168.4.1"));
+  setFont(u8g2_font_6x13_te);
+  u8g2->drawUTF8(MARGIN, 162, L("If no page opens, go to 192.168.4.1 in a browser", "Если страница не открылась: 192.168.4.1"));
 
   qr_box = 116;
   qr_x = W - qr_box - MARGIN;
@@ -389,11 +427,12 @@ void Touch349Board::showSetup(const char *ap_name)
 void Touch349Board::showNotice(const char *title, const char *line)
 {
   u8g2 = page_.u8g2();
+  cyr = settings::ru() || hasCyrillic(title) || hasCyrillic(line);
   u8g2->clearBuffer();
   u8g2->setDrawColor(1);
-  u8g2->setFont(u8g2_font_helvB24_te);
+  setFont(u8g2_font_helvB24_te);
   drawCentered(84, title);
-  u8g2->setFont(u8g2_font_helvR12_te);
+  setFont(u8g2_font_helvR12_te);
   drawCentered(118, line);
   u8g2->sendBuffer();
   pushCanvas();

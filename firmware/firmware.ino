@@ -120,7 +120,7 @@ static void stepVolume()
   }
   Audio_SetVolume(next, true);
   Audio_Beep(880, 150);
-  showBrief("Volume", "%" + String(next));
+  showBrief("Volume", String(next) + "%");
 }
 
 static void applyTheme(bool inverted)

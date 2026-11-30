@@ -15,6 +15,7 @@ const char SETTINGS_PAGE[] PROGMEM = R"HTML(<!doctype html>
   --bg: #07100f; --panel: #0d1a19; --line: #1c302e; --ghost: #2a4643;
   --text: #cfe9e5; --dim: #7fa29d; --lit: #6ff3e0; --hot: #ff3ea5; --hot-dim: #6b2049;
   --r: 10px;
+  color-scheme: dark;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -25,7 +26,7 @@ section { border-top: 1px solid var(--line); padding: 22px 0 6px; }
 h2 { font: 600 12px/1 ui-monospace, Menlo, monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); margin: 0 0 14px; }
 label { display: block; color: var(--dim); font-size: 13px; margin: 0 0 6px; }
 input, select, button { font: inherit; color: inherit; }
-input[type=text], input[type=number], input[type=url], select {
+input[type=text], input[type=number], input[type=url], input[type=time], select {
   width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; outline: none;
 }
 input:focus, select:focus { border-color: var(--lit); }
@@ -74,6 +75,27 @@ button.warn:hover { border-color: var(--hot); color: var(--hot); }
   <p class="sub" id="t-sub">Changes take effect on the device when you press Save.</p>
 
   <section>
+    <h2 id="t-alarm">Alarm</h2>
+    <p class="current"><span id="t-alarm-now">Alarm is</span> <b id="al-now">…</b></p>
+    <div class="row" style="flex-wrap:wrap;gap:12px">
+      <input id="al-time" type="time" step="60" class="shrink" style="width:auto;font-size:22px;padding:8px 12px">
+      <button class="primary shrink" id="al-set">Set</button>
+      <div class="seg shrink" id="al-on"><button data-v="on">On</button><button data-v="off">Off</button></div>
+    </div>
+    <div class="row" style="flex-wrap:wrap;gap:18px;margin-top:14px">
+      <div class="shrink"><label id="t-al-sound">Sound</label>
+        <div class="seg" id="al-sound"><button data-v="beep">Beeps</button><button data-v="radio">Radio</button></div></div>
+      <div style="min-width:200px"><label><span id="t-al-vol">Alarm volume</span> <b id="al-vol-v"></b></label>
+        <input id="al-vol" type="range" min="10" max="100" step="5" style="width:100%;accent-color:var(--lit)"></div>
+    </div>
+    <div class="tools">
+      <button id="al-test">Test ring</button>
+      <button id="al-stop">Stop ringing</button>
+    </div>
+    <p class="hint" id="t-alarm-hint">Applied on the device at once, no need to press Save. Every day at this time the alarm starts quiet and grows to the alarm volume within a minute. With beeps a playing radio pauses; afterwards the radio and its volume come back. A tap on the screen stops it.</p>
+  </section>
+
+  <section>
     <h2 id="t-loc">Location</h2>
     <p class="current"><span id="t-now">Weather and time for</span> <b id="city-now"></b></p>
     <div class="row">
@@ -87,7 +109,7 @@ button.warn:hover { border-color: var(--hot); color: var(--hot); }
     <h2 id="t-disp">Display</h2>
     <div class="row" style="flex-wrap:wrap;gap:18px">
       <div class="shrink"><label id="t-lang">Language</label>
-        <div class="seg" id="lang"><button data-v="en">English</button><button data-v="tr">Türkçe</button></div></div>
+        <div class="seg" id="lang"><button data-v="en">English</button><button data-v="ru">Русский</button></div></div>
       <div class="shrink"><label id="t-clock">Clock</label>
         <div class="seg" id="h24"><button data-v="1">24 h</button><button data-v="0">12 h</button></div></div>
       <div class="shrink"><label id="t-unit">Temperature</label>
@@ -151,24 +173,30 @@ button.warn:hover { border-color: var(--hot); color: var(--hot); }
 const $ = s => document.querySelector(s);
 let S = { city: '', lat: 0, lon: 0, lang: 'en', h24: '1', unit: 'c', night: '0', hide: '', focus: 25, short: 5, long: 15, groups: [], stations: [] };
 
-const TR = {
-  't-title': 'Ayarlar', 't-sub': 'Kaydet’e basınca cihazda hemen geçerli olur.', 't-loc': 'Konum', 't-now': 'Hava ve saat:',
-  't-disp': 'Ekran', 't-lang': 'Dil', 't-clock': 'Saat', 't-unit': 'Sıcaklık', 't-night': 'Gece kısma (ekran %15)', 't-pages': 'Sayfalar', 't-pages-hint': 'Cihazda kaydırarak gezdiğin sayfalar. İstemediklerinin işaretini kaldır; saat ve bu ayar sayfası hep kalır.', 't-pomo': 'Odak sayacı (dakika)', 't-focus': 'Odak',
-  't-short': 'Kısa mola', 't-long': 'Uzun mola', 't-radio': 'Radyo',
-  't-radio-hint': 'Her grup radyo ekranında bir buton (en çok 7). Aynı butona tekrar dokununca gruptaki sonraki istasyona geçer.',
-  't-st-name': 'Ad (16 harf)', 't-into': 'Eklenecek grup', 't-codec': 'Cihaz sadece MP3 ve AAC yayınları çalar. ? işaretli istasyonlar biçimini bildirmiyor: önce deneyin.'
+const RU = {
+  't-title': 'Настройки', 't-sub': 'Изменения применяются на устройстве после нажатия «Сохранить».', 't-loc': 'Город', 't-now': 'Погода и время для',
+  't-alarm': 'Будильник', 't-alarm-now': 'Будильник:', 't-al-sound': 'Звук', 't-al-vol': 'Громкость будильника',
+  't-alarm-hint': 'Применяется сразу, «Сохранить» нажимать не нужно. Каждый день в это время будильник начинает тихо и за минуту доходит до своей громкости. Со звуком «Сигнал» играющее радио встаёт на паузу, а после будильника радио и его громкость возвращаются. Касание экрана выключает будильник.',
+  't-disp': 'Экран', 't-lang': 'Язык', 't-clock': 'Часы', 't-unit': 'Температура', 't-night': 'Ночью тише (экран на 15%)', 't-pages': 'Страницы', 't-pages-hint': 'Страницы, которые листаются на устройстве. Снимите галочки с ненужных; часы и эта страница настроек остаются всегда.', 't-pomo': 'Таймер фокуса (минуты)', 't-focus': 'Фокус',
+  't-short': 'Короткий перерыв', 't-long': 'Длинный перерыв', 't-radio': 'Радио',
+  't-radio-hint': 'Каждая группа — одна кнопка на экране радио (до 7). Повторное нажатие на ту же кнопку переключает на следующую станцию группы.',
+  't-st-name': 'Название (16 букв)', 't-into': 'Добавить в группу', 't-codec': 'Устройство играет только потоки MP3 и AAC. У станций со знаком ? формат неизвестен: сначала проверьте.'
 };
 const EN = {};
 document.querySelectorAll('[id^="t-"]').forEach(e => EN[e.id] = e.textContent);
 const W = {
   en: { search: 'Search', city: 'Search a city', st: 'Station name, genre or country', save: 'Save', saved: 'Saved. The device is updated.',
         add: 'Add', test: '▶ Test', group: '+ Group', del: 'Delete', none: 'No stations yet', found0: 'Nothing found', testing: 'Playing on the device…',
-        exp: 'Export list', imp: 'Import list', modeS: 'Search', modeU: 'Stream URL', loading: 'Searching…', unsaved: 'Not saved yet', try: 'test first' },
-  tr: { search: 'Ara', city: 'Şehir ara', st: 'İstasyon adı, tür ya da ülke', save: 'Kaydet', saved: 'Kaydedildi. Cihaz güncellendi.',
-        add: 'Ekle', test: '▶ Dene', group: '+ Grup', del: 'Sil', none: 'Henüz istasyon yok', found0: 'Bulunamadı', testing: 'Cihazda çalıyor…',
-        exp: 'Listeyi dışa aktar', imp: 'Listeyi içe aktar', modeS: 'Ara', modeU: 'Yayın adresi', loading: 'Aranıyor…', unsaved: 'Henüz kaydedilmedi', try: 'önce dene' }
+        exp: 'Export list', imp: 'Import list', modeS: 'Search', modeU: 'Stream URL', loading: 'Searching…', unsaved: 'Not saved yet', try: 'test first',
+        alSet: 'Set', alOn: 'On', alOff: 'Off', off: 'Off', alTest: 'Test ring', alStop: 'Stop ringing', alIsOn: 'on at', alIsOff: 'off',
+        alRing: 'ringing now', alDone: 'Alarm set for', alErr: 'The device did not answer', beep: 'Beeps', radio: 'Radio' },
+  ru: { search: 'Найти', city: 'Поиск города', st: 'Название станции, жанр или страна', save: 'Сохранить', saved: 'Сохранено. Устройство обновлено.',
+        add: 'Добавить', test: '▶ Проверить', group: '+ Группа', del: 'Удалить', none: 'Станций пока нет', found0: 'Ничего не найдено', testing: 'Играет на устройстве…',
+        exp: 'Экспорт списка', imp: 'Импорт списка', modeS: 'Поиск', modeU: 'Адрес потока', loading: 'Ищу…', unsaved: 'Не сохранено', try: 'проверьте',
+        alSet: 'Установить', alOn: 'Вкл', alOff: 'Выкл', off: 'Выкл', alTest: 'Проверить звонок', alStop: 'Остановить', alIsOn: 'включён на', alIsOff: 'выключен',
+        alRing: 'звонит сейчас', alDone: 'Будильник установлен на', alErr: 'Устройство не ответило', beep: 'Сигнал', radio: 'Радио' }
 };
-const w = k => W[S.lang][k];
+const w = k => (W[S.lang] || W.en)[k];
 
 function parse(text) {
   const s = { groups: [], stations: [] };
@@ -198,7 +226,7 @@ function seg(id, val, onPick) {
   });
 }
 function texts() {
-  const T = S.lang === 'tr' ? TR : EN;
+  const T = S.lang === 'ru' ? RU : EN;
   for (const id in T) { const e = document.getElementById(id); if (e) e.textContent = T[id]; }
   document.documentElement.lang = S.lang;
   $('#city-go').textContent = $('#st-go').textContent = w('search');
@@ -206,6 +234,11 @@ function texts() {
   $('#save').textContent = w('save'); $('#st-add').textContent = w('add'); $('#st-test').textContent = w('test');
   $('#add-group').textContent = w('group'); $('#export').textContent = w('exp'); $('#import').textContent = w('imp');
   const m = document.querySelectorAll('#add-mode button'); m[0].textContent = w('modeS'); m[1].textContent = w('modeU');
+  document.querySelector('#night button').textContent = w('off');
+  $('#al-set').textContent = w('alSet'); $('#al-test').textContent = w('alTest'); $('#al-stop').textContent = w('alStop');
+  const a = document.querySelectorAll('#al-on button'); a[0].textContent = w('alOn'); a[1].textContent = w('alOff');
+  const b = document.querySelectorAll('#al-sound button'); b[0].textContent = w('beep'); b[1].textContent = w('radio');
+  renderAlarm();
 }
 function render() {
   $('#city-now').textContent = S.city;
@@ -243,14 +276,14 @@ function render() {
   $('#add-group').disabled = S.groups.length >= 7;
   fillGroupSelect();
 }
-const PAGES = [['clock', 'Clock', 'Saat', 1], ['radio', 'Radio', 'Radyo'], ['weather', 'Weather', 'Hava durumu'], ['timer', 'Timer', 'Sayaç'],
-  ['study', 'Focus', 'Odak'], ['hourglass', 'Hourglass', 'Kum saati'], ['aquarium', 'Fish tank', 'Akvaryum'], ['snow', 'Snow', 'Kar'],
-  ['fire', 'Fireplace', 'Şömine'], ['sea', 'Lighthouse', 'Fener'], ['wave', 'Ship', 'Gemi'], ['lava', 'Lava lamp', 'Lav lambası'],
-  ['tools', 'Tools', 'Araçlar'], ['play', 'Play', 'Oyun'], ['settings', 'Settings', 'Ayarlar', 1]];
+const PAGES = [['clock', 'Clock', 'Часы', 1], ['radio', 'Radio', 'Радио'], ['weather', 'Weather', 'Погода'], ['timer', 'Timer', 'Таймер'],
+  ['study', 'Focus', 'Фокус'], ['hourglass', 'Hourglass', 'Песочные часы'], ['aquarium', 'Fish tank', 'Аквариум'], ['snow', 'Snow', 'Снег'],
+  ['fire', 'Fireplace', 'Камин'], ['sea', 'Lighthouse', 'Маяк'], ['wave', 'Ship', 'Корабль'], ['lava', 'Lava lamp', 'Лава-лампа'],
+  ['tools', 'Tools', 'Инструменты'], ['play', 'Play', 'Игры'], ['settings', 'Settings', 'Настройки', 1]];
 function renderPages() {
   const hidden = new Set((S.hide || '').split(',').filter(Boolean)), box = $('#pages');
   box.innerHTML = '';
-  PAGES.forEach(([key, en, tr, locked]) => {
+  PAGES.forEach(([key, en, ru, locked]) => {
     const l = document.createElement('label'), c = document.createElement('input');
     c.type = 'checkbox'; c.checked = locked || !hidden.has(key); c.disabled = !!locked;
     l.className = c.checked ? '' : 'off';
@@ -259,7 +292,7 @@ function renderPages() {
       S.hide = PAGES.filter(p => hidden.has(p[0])).map(p => p[0]).join(',');
       l.className = c.checked ? '' : 'off'; dirty();
     };
-    l.append(c, S.lang === 'tr' ? tr : en);
+    l.append(c, S.lang === 'ru' ? ru : en);
     box.appendChild(l);
   });
 }
@@ -369,6 +402,42 @@ $('#save').onclick = async () => {
     r.ok ? status(w('saved'), 'ok') : status(t, 'err');
   } catch (e) { status(e.message, 'err'); }
 };
+
+// Alarm: kept by the device itself (not in the settings text), read and changed through POST /cmd name=alarm.
+let A = null;  // { alarm: "07:30", alarm_on: true, ringing: false } from the device
+function renderAlarm() {
+  const now = $('#al-now');
+  if (!A) { now.textContent = '…'; return; }
+  now.textContent = A.ringing ? w('alRing') : A.alarm_on ? `${w('alIsOn')} ${A.alarm}` : w('alIsOff');
+  now.style.color = A.ringing ? 'var(--hot)' : A.alarm_on ? '' : 'var(--dim)';
+  seg('al-on', A.alarm_on ? 'on' : 'off', v => alarm(v));
+  seg('al-sound', A.alarm_sound || 'beep', v => alarm('sound=' + v));
+  if (document.activeElement !== $('#al-time')) $('#al-time').value = A.alarm;
+  if (document.activeElement !== $('#al-vol') && A.alarm_vol) $('#al-vol').value = A.alarm_vol;
+  $('#al-vol-v').textContent = $('#al-vol').value + '%';
+}
+async function alarm(arg, okMsg) {
+  try {
+    const r = await fetch('/cmd', { method: 'POST', body: new URLSearchParams({ name: 'alarm', arg }) });
+    if (!r.ok) throw new Error(await r.text());
+    A = await r.json();
+    renderAlarm();
+    if (okMsg) status(okMsg, 'ok');
+  } catch (e) { status(w('alErr') + (e.message ? ': ' + e.message : ''), 'err'); }
+}
+$('#al-set').onclick = () => {
+  const v = $('#al-time').value;  // "HH:MM"
+  if (/^\d{2}:\d{2}/.test(v)) alarm(v.slice(0, 5), `${w('alDone')} ${v.slice(0, 5)}`);
+};
+$('#al-time').onkeydown = e => { if (e.key === 'Enter') $('#al-set').click(); };
+$('#al-test').onclick = () => alarm('ring');
+$('#al-vol').oninput = () => { $('#al-vol-v').textContent = $('#al-vol').value + '%'; };
+$('#al-vol').onchange = () => alarm('vol=' + $('#al-vol').value);
+$('#al-stop').onclick = () => alarm('stop');
+const pollAlarm = () => fetch('/cmd', { method: 'POST', body: new URLSearchParams({ name: 'state' }) })
+  .then(r => r.json()).then(j => { A = j; renderAlarm(); }).catch(() => {});
+pollAlarm();
+setInterval(pollAlarm, 15000);
 
 fetch('/api/settings').then(r => r.text()).then(t => {
   const s = parse(t);

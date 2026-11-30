@@ -50,3 +50,5 @@ void Radio_Trace(int8_t out[RADIO_TRACE]);
 
 // count beeps of hz for ms each, gap_ms apart; mixed into the radio, or played alone.
 void Radio_Beep(int hz, int ms, int count = 1, int gap_ms = 120);
+// Loudness of the beeps, 0..100, instead of the radio volume (the alarm ramps its own); -1 follows the volume again.
+void Radio_BeepLevel(int pct);
