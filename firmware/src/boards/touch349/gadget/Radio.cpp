@@ -417,7 +417,13 @@ static void connect(int idx)
   xSemaphoreGive(title_mx);
   amp_want = true;
   ampUpdate();
-  audio->connecttohost(url_cur);
+  if (audio->connecttohost(url_cur) || strncmp(url_cur, "https://", 8)) return;
+  // TLS takes a ~17 KB block of internal RAM (mbedTLS allocates nothing in PSRAM here) that is rarely free while
+  // the gadget runs, so an https station often cannot connect. Most stream servers send the same over plain HTTP.
+  static char plain[sizeof(url_cur)];
+  snprintf(plain, sizeof(plain), "http://%s", url_cur + 8);
+  Serial.printf("radio: https failed, trying %s\n", plain);
+  audio->connecttohost(plain);
 }
 
 static void radioTask(void *)
