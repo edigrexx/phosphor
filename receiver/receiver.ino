@@ -213,8 +213,9 @@ static void codecBegin()
   delay(5);
   digitalWrite(PIN_XRST, HIGH);
   delay(5);
+  // The analog part stays powered even when quiet: on these boards the jack's common is GBUF (a 1.2 V virtual
+  // ground), and a powered-down GBUF leaves the speaker's input floating, which hums.
   if (!codecSetup()) codec = -1;
-  else sciWrite(SCI_VOL, 0xFFFF);  // quiet until there is sound
   Serial.printf("codec: %s\n", codec == 3 ? "VS1003" : codec == 4 ? "VS1053" : codec < 0 ? "no answer, check the wiring" : "unknown VS10xx");
 }
 
@@ -364,8 +365,7 @@ static void play()
     return;
   }
   if (r_fill == 0 && millis() - last_packet_ms > IDLE_AFTER_MS) {
-    codecSetup();  // ends the endless file
-    sciWrite(SCI_VOL, 0xFFFF);  // analog power-down: no hiss on the speaker while nothing plays
+    codecSetup();  // ends the endless file; the output stays powered and silent
     phase = Phase::Idle;
     Serial.println("quiet");
     return;
@@ -490,10 +490,7 @@ void loop()
   button();
   led();
   if (WiFi.status() != WL_CONNECTED) {  // the core reconnects by itself
-    if (phase != Phase::Idle && codec >= 0) {
-      codecSetup();
-      sciWrite(SCI_VOL, 0xFFFF);
-    }
+    if (phase != Phase::Idle && codec >= 0) codecSetup();
     phase = Phase::Idle;
     ringClear();
     delay(20);
