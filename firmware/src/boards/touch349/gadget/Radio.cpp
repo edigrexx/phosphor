@@ -2,6 +2,7 @@
 
 #include "Radio.h"
 #include <Audio.h>
+#include "Receiver.h"
 #include <math.h>
 
 // Waveshare ESP32-S3-Touch-LCD-3.49 audio: ES8311 DAC on the main I2C bus, I2S pins as in the vendor demo.
@@ -365,7 +366,26 @@ void audio_process_i2s(int16_t *outBuff, int32_t validSamples, bool *continueI2S
   if (beepActive()) {
     beepMix(outBuff, validSamples, false);
   }
+  Receiver_Push(outBuff, validSamples);
   *continueI2S = true;
+}
+
+// ---------- amplifier ----------
+
+// The amplifier is on while there is sound, but stays off while a receiver box plays it (Receiver.h), unless the
+// speaker is wanted anyway (the alarm).
+static bool amp_want = false, amp_set = false;
+static volatile bool speaker_always = false;
+
+void Radio_SpeakerAlways(bool on) { speaker_always = on; }
+
+static void ampUpdate()
+{
+  bool on = amp_want && (speaker_always || !Receiver_Active());
+  if (on != amp_set) {
+    amp(on);
+    amp_set = on;
+  }
 }
 
 // ---------- stream ----------
@@ -395,7 +415,8 @@ static void connect(int idx)
   xSemaphoreTake(title_mx, portMAX_DELAY);
   title[0] = 0;
   xSemaphoreGive(title_mx);
-  amp(true);
+  amp_want = true;
+  ampUpdate();
   audio->connecttohost(url_cur);
 }
 
@@ -403,7 +424,6 @@ static void radioTask(void *)
 {
   uint32_t last_ok_ms = 0;
   int retries = 0;
-  bool amp_on = false;
   static int16_t beep_buf[480 * 2];
   for (;;) {
     if (cmd_pending) {
@@ -440,22 +460,21 @@ static void radioTask(void *)
       }
     }
     if (beepActive() && !audio->isRunning()) {
-      if (!amp_on) {
-        amp(true);
-        amp_on = true;
-        delay(30);
+      if (!amp_want) {
+        amp_want = true;
+        ampUpdate();
+        if (amp_set) delay(30);  // let the amplifier wake before the first beep
       }
       beepMix(beep_buf, 480, true);
+      Receiver_Push(beep_buf, 480);
       size_t written = 0;
       i2s_channel_write(audio->getTxHandle(), beep_buf, sizeof(beep_buf), &written, 100);
       last_sound_ms = millis();
       continue;
     }
-    bool sounding = streaming || millis() - last_sound_ms < AMP_OFF_AFTER_MS;
-    if (sounding != amp_on) {
-      amp(sounding);
-      amp_on = sounding;
-    }
+    amp_want = streaming || millis() - last_sound_ms < AMP_OFF_AFTER_MS;
+    ampUpdate();
+    audio->forceMono(!Receiver_Active());  // one speaker; a receiver box gets stereo
     delay(streaming ? 1 : 15);
   }
 }
@@ -483,7 +502,7 @@ void Radio_Begin(I2cMasterBus *i2c, void (*amp_fn)(bool))
   if (!audio->setPinout(I2S_BCLK_PIN, I2S_LRC_PIN, I2S_DOUT_PIN, I2S_MCLK_PIN)) {
     Serial.println("radio: I2S pinout failed");
   }
-  audio->forceMono(true);  // one speaker
+  audio->forceMono(true);  // one speaker (the radio task lifts it while a receiver box plays)
   audio->setConnectionTimeout(3000, 6000);
   audio->setVolumeSteps(100);
   audio->setVolume(volume_pct);

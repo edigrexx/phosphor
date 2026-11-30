@@ -463,6 +463,9 @@ static void startServices()
   MDNS.begin(state.name.c_str());
   MDNS.addService("http", "tcp", 80);
   MDNS.addServiceTxt("http", "tcp", "device", "phosphor");
+#ifdef BOARD_TOUCH349
+  MDNS.addService("phosphor-pcm", "udp", 5005);  // sound for a receiver box (gadget/Receiver.h)
+#endif
   configTzTime(prefs.getString("tz", TZ_ISTANBUL).c_str(), "pool.ntp.org", "time.google.com");
   setupRoutes();
   server.begin();

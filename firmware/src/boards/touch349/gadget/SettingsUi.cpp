@@ -11,6 +11,7 @@
 #include "../../../core/state.h"
 #include "../../../core/UpdateCheck.h"
 #include "Gadget.h"
+#include "Receiver.h"
 #include "Settings.h"
 #include "Theme.h"
 #include "Vfd.h"
@@ -21,7 +22,7 @@ using namespace vfd;
 // Items and texts
 // ---------------------------------------------------------------------------------------------------------------------
 
-enum Item : uint8_t { THEME, CLOCK, UNITS, LANG, BRIGHT, CITY, CYCLE, HOLIDAYS, NIGHT, PAGES, HELP, WIFI, ABOUT, ITEM_COUNT };
+enum Item : uint8_t { THEME, CLOCK, UNITS, LANG, BRIGHT, SOUND, CITY, CYCLE, HOLIDAYS, NIGHT, PAGES, HELP, WIFI, ABOUT, ITEM_COUNT };
 
 struct ItemText {
   const char *en, *ru;            // in the list
@@ -34,6 +35,7 @@ static const ItemText ITEMS[ITEM_COUNT] = {
   { "UNITS", "ЕДИНИЦЫ", "TEMPERATURE", "ТЕМПЕРАТУРА" },
   { "LANGUAGE", "ЯЗЫК", "TEXT ON SCREEN", "ТЕКСТ НА ЭКРАНЕ" },
   { "BRIGHTNESS", "ЯРКОСТЬ", "SCREEN LIGHT", "ПОДСВЕТКА ЭКРАНА" },
+  { "SOUND", "ЗВУК", "WHERE THE SOUND PLAYS", "ГДЕ ИГРАЕТ ЗВУК" },
   { "CITY", "ГОРОД", "WEATHER AND TIME ZONE", "ПОГОДА И ЧАСОВОЙ ПОЯС" },
   { "AUTO PAGE", "АВТОСМЕНА", "AMBIENT PAGES TURN BY THEMSELVES", "СЦЕНЫ МЕНЯЮТСЯ САМИ" },
   { "HOLIDAYS", "ПРАЗДНИКИ", "WINTER LIGHTS ON THE SNOW PAGE", "ГИРЛЯНДЫ НА СТРАНИЦЕ СНЕГА" },
@@ -313,6 +315,7 @@ static void change(int dir)
       board().setBrightness(constrain(to, 5, 100), false);  // the panel shows the level; no overlay
       break;
     }
+    case SOUND: apply(settings::receiverOut() ? "sound=speaker\n" : "sound=receiver\n"); break;
     case CITY:
       if (city_idx < 0) city_idx = nearestCity();
       city_idx = (city_idx + dir + CITY_COUNT) % CITY_COUNT;
@@ -410,6 +413,19 @@ static void drawValue()
       value = b < 0 ? String("-") : String(b) + "%";
       break;
     }
+    case SOUND:
+      if (!settings::receiverOut()) {
+        value = L("SPEAKER", "ДИНАМИК");
+        note = L("BUILT IN", "ВСТРОЕННЫЙ");
+      } else {
+        value = L("RECEIVER", "КОЛОНКА");
+        ReceiverLink link = Receiver_Link();
+        note_hot = link != ReceiverLink::Ok;
+        note = link == ReceiverLink::Ok        ? L("RECEIVER CONNECTED", "ПРИЁМНИК НА СВЯЗИ")
+               : link == ReceiverLink::NoCodec ? L("RECEIVER: NO CODEC", "ПРИЁМНИК БЕЗ ДЕКОДЕРА")
+                                               : L("NO RECEIVER: SPEAKER PLAYS", "НЕТ ПРИЁМНИКА: ИГРАЕТ ДИНАМИК");
+      }
+      break;
     case CITY:
       value = city_idx >= 0 ? CITIES[city_idx].name : settings::city().c_str();
       if (look == Look::Running) note = L("LOOKING UP...", "ПОИСК...");

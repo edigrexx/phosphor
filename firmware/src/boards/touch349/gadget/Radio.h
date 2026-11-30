@@ -52,3 +52,6 @@ void Radio_Trace(int8_t out[RADIO_TRACE]);
 void Radio_Beep(int hz, int ms, int count = 1, int gap_ms = 120);
 // Loudness of the beeps, 0..100, instead of the radio volume (the alarm ramps its own); -1 follows the volume again.
 void Radio_BeepLevel(int pct);
+// The built-in speaker plays even while a receiver box does (Receiver.h): the alarm, which must be heard even when the
+// hi-fi speaker is off or set to another input.
+void Radio_SpeakerAlways(bool on);

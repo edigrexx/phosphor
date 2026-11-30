@@ -20,6 +20,7 @@
 #include "Snowglobe.h"
 #include "Radio.h"
 #include "RadioFace.h"
+#include "Receiver.h"
 #include "Settings.h"
 #include "SettingsUi.h"
 #include "Seaside.h"
@@ -215,6 +216,7 @@ static void stopAlarm()
 {
   if (!ringing) return;
   ringing = false;
+  Radio_SpeakerAlways(false);
   Radio_BeepLevel(-1);
   Radio_Beep(0, 0);  // cut a beep series short
   Radio_SetVolume(radio_was_volume);
@@ -230,6 +232,7 @@ static void startAlarm()
 {
   if (ringing) return;
   ringing = true;
+  Radio_SpeakerAlways(true);  // also when a receiver box plays: the hi-fi speaker may be off
   ring_start_ms = millis();
   ring_beep_ms = 0;
   board().setDisplayOn(true);
@@ -967,6 +970,7 @@ void Gadget_Begin(uint16_t *canvas, I2cMasterBus *bus, void (*amp)(bool))
   alarm_sound = prefs.getUChar("al_snd", ALARM_BEEPS) == ALARM_RADIO ? ALARM_RADIO : ALARM_BEEPS;
   alarm_vol = constrain(prefs.getUChar("al_vol", 80), 10, 100);
   egg_set_s = constrain(prefs.getUShort("egg", 600), 0, 99 * 60);
+  Receiver_Begin();
   Radio_Begin(bus, amp);
   Radio_SetVolume(prefs.getUChar("volume", 30));
   int st = prefs.getUChar("st2", 6);
@@ -1509,12 +1513,13 @@ String Gadget_Command(const String &name, const String &arg)
   title.replace("\"", "'");
   float ax, ay, az;
   Motion_Raw(ax, ay, az);
-  char json[900];
+  static const char *const RX[] = { "none", "nocodec", "ok" };
+  char json[1000];
   snprintf(json, sizeof(json),
-           "{\"theme\":\"%s\",\"natural_scenes\":%s,\"radio\":\"%s\",\"station\":%d,\"station_name\":\"%s\",\"title\":\"%s\",\"volume\":%d,"
-           "\"alarm\":\"%02d:%02d\",\"alarm_on\":%s,\"alarm_sound\":\"%s\",\"alarm_vol\":%d,\"ringing\":%s,\"timer\":\"%s\",\"timer_state\":%d,\"accel\":[%.2f,%.2f,%.2f],%s}",
-           theme::def().key, theme::naturalScenes() ? "true" : "false", RS[(int)Radio_State()], Radio_Station(), settings::station(Radio_Station()).name.c_str(), title.c_str(), Radio_Volume(), alarm_h,
-           alarm_m, alarm_on ? "true" : "false", alarm_sound == ALARM_RADIO ? "radio" : "beep", alarm_vol, ringing ? "true" : "false", mss((eggLeftMs() + 999) / 1000).c_str(), (int)phase, ax, ay, az, RadioFace_Status().c_str());
+           "{\"sound\":\"%s\",\"receiver\":\"%s\",\"theme\":\"%s\",\"natural_scenes\":%s,\"radio\":\"%s\",\"station\":%d,\"station_name\":\"%s\",\"title\":\"%s\",\"volume\":%d,"
+           "\"alarm\":\"%02d:%02d\",\"alarm_on\":%s,\"alarm_sound\":\"%s\",\"alarm_vol\":%d,\"ringing\":%s,\"timer\":\"%s\",\"timer_state\":%d,\"accel\":[%.2f,%.2f,%.2f],%s,%s}",
+           settings::receiverOut() ? "receiver" : "speaker", RX[(int)Receiver_Link()], theme::def().key, theme::naturalScenes() ? "true" : "false", RS[(int)Radio_State()], Radio_Station(), settings::station(Radio_Station()).name.c_str(), title.c_str(), Radio_Volume(), alarm_h,
+           alarm_m, alarm_on ? "true" : "false", alarm_sound == ALARM_RADIO ? "radio" : "beep", alarm_vol, ringing ? "true" : "false", mss((eggLeftMs() + 999) / 1000).c_str(), (int)phase, ax, ay, az, RadioFace_Status().c_str(), Receiver_StatusJson().c_str());
   return json;
 }
 

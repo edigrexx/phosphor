@@ -96,6 +96,15 @@ button.warn:hover { border-color: var(--hot); color: var(--hot); }
   </section>
 
   <section>
+    <h2 id="t-snd">Sound</h2>
+    <div class="row" style="flex-wrap:wrap;gap:18px;align-items:center">
+      <div class="seg shrink" id="sound"><button data-v="speaker">Built-in speaker</button><button data-v="receiver">Receiver</button></div>
+      <b id="rx-now" class="shrink"></b>
+    </div>
+    <p class="hint" id="t-snd-hint">Receiver: a small box next to your hi-fi speaker (ESP32-C3 + VS1003B, plugged into its AUX / Line in) that plays the radio, the alarm and the beeps in stereo over Wi-Fi. While it is on the network the built-in speaker stays quiet (the alarm rings on both, in case the hi-fi speaker is off); without it the built-in speaker plays. Press Save after changing.</p>
+  </section>
+
+  <section>
     <h2 id="t-loc">Location</h2>
     <p class="current"><span id="t-now">Weather and time for</span> <b id="city-now"></b></p>
     <div class="row">
@@ -171,12 +180,13 @@ button.warn:hover { border-color: var(--hot); color: var(--hot); }
 
 <script>
 const $ = s => document.querySelector(s);
-let S = { city: '', lat: 0, lon: 0, lang: 'en', h24: '1', unit: 'c', night: '0', hide: '', focus: 25, short: 5, long: 15, groups: [], stations: [] };
+let S = { city: '', lat: 0, lon: 0, lang: 'en', h24: '1', unit: 'c', night: '0', hide: '', sound: 'speaker', focus: 25, short: 5, long: 15, groups: [], stations: [] };
 
 const RU = {
   't-title': 'Настройки', 't-sub': 'Изменения применяются на устройстве после нажатия «Сохранить».', 't-loc': 'Город', 't-now': 'Погода и время для',
   't-alarm': 'Будильник', 't-alarm-now': 'Будильник:', 't-al-sound': 'Звук', 't-al-vol': 'Громкость будильника',
   't-alarm-hint': 'Применяется сразу, «Сохранить» нажимать не нужно. Каждый день в это время будильник начинает тихо и за минуту доходит до своей громкости. Со звуком «Сигнал» играющее радио встаёт на паузу, а после будильника радио и его громкость возвращаются. Касание экрана выключает будильник.',
+  't-snd': 'Звук', 't-snd-hint': 'Приёмник — маленькая коробочка возле колонки (ESP32-C3 + VS1003B, подключена к её AUX / Line in). Радио, будильник и сигналы играют на ней в стерео по Wi-Fi. Пока приёмник в сети, встроенный динамик молчит (будильник звонит на обоих — вдруг колонка выключена); без приёмника играет встроенный динамик. После изменения нажмите «Сохранить».',
   't-disp': 'Экран', 't-lang': 'Язык', 't-clock': 'Часы', 't-unit': 'Температура', 't-night': 'Ночью тише (экран на 15%)', 't-pages': 'Страницы', 't-pages-hint': 'Страницы, которые листаются на устройстве. Снимите галочки с ненужных; часы и эта страница настроек остаются всегда.', 't-pomo': 'Таймер фокуса (минуты)', 't-focus': 'Фокус',
   't-short': 'Короткий перерыв', 't-long': 'Длинный перерыв', 't-radio': 'Радио',
   't-radio-hint': 'Каждая группа — одна кнопка на экране радио (до 7). Повторное нажатие на ту же кнопку переключает на следующую станцию группы.',
@@ -189,12 +199,14 @@ const W = {
         add: 'Add', test: '▶ Test', group: '+ Group', del: 'Delete', none: 'No stations yet', found0: 'Nothing found', testing: 'Playing on the device…',
         exp: 'Export list', imp: 'Import list', modeS: 'Search', modeU: 'Stream URL', loading: 'Searching…', unsaved: 'Not saved yet', try: 'test first',
         alSet: 'Set', alOn: 'On', alOff: 'Off', off: 'Off', alTest: 'Test ring', alStop: 'Stop ringing', alIsOn: 'on at', alIsOff: 'off',
-        alRing: 'ringing now', alDone: 'Alarm set for', alErr: 'The device did not answer', beep: 'Beeps', radio: 'Radio' },
+        alRing: 'ringing now', alDone: 'Alarm set for', alErr: 'The device did not answer', beep: 'Beeps', radio: 'Radio',
+        spk: 'Built-in speaker', rcv: 'Receiver', rxOk: 'receiver connected', rxNoCodec: 'receiver found, but its codec module does not answer', rxNone: 'no receiver on the network' },
   ru: { search: 'Найти', city: 'Поиск города', st: 'Название станции, жанр или страна', save: 'Сохранить', saved: 'Сохранено. Устройство обновлено.',
         add: 'Добавить', test: '▶ Проверить', group: '+ Группа', del: 'Удалить', none: 'Станций пока нет', found0: 'Ничего не найдено', testing: 'Играет на устройстве…',
         exp: 'Экспорт списка', imp: 'Импорт списка', modeS: 'Поиск', modeU: 'Адрес потока', loading: 'Ищу…', unsaved: 'Не сохранено', try: 'проверьте',
         alSet: 'Установить', alOn: 'Вкл', alOff: 'Выкл', off: 'Выкл', alTest: 'Проверить звонок', alStop: 'Остановить', alIsOn: 'включён на', alIsOff: 'выключен',
-        alRing: 'звонит сейчас', alDone: 'Будильник установлен на', alErr: 'Устройство не ответило', beep: 'Сигнал', radio: 'Радио' }
+        alRing: 'звонит сейчас', alDone: 'Будильник установлен на', alErr: 'Устройство не ответило', beep: 'Сигнал', radio: 'Радио',
+        spk: 'Встроенный динамик', rcv: 'Приёмник у колонки', rxOk: 'приёмник на связи', rxNoCodec: 'приёмник найден, но его модуль VS1003B не отвечает', rxNone: 'приёмника в сети нет' }
 };
 const w = k => (W[S.lang] || W.en)[k];
 
@@ -210,7 +222,7 @@ function parse(text) {
   return s;
 }
 function serialize() {
-  let t = `city=${S.city}\nlat=${S.lat}\nlon=${S.lon}\nlang=${S.lang}\nh24=${S.h24}\nunit=${S.unit}\nnight=${S.night || 0}\nhide=${S.hide || ''}\nfocus=${$('#focus').value}\nshort=${$('#short').value}\nlong=${$('#long').value}\n`;
+  let t = `city=${S.city}\nlat=${S.lat}\nlon=${S.lon}\nlang=${S.lang}\nh24=${S.h24}\nunit=${S.unit}\nnight=${S.night || 0}\nhide=${S.hide || ''}\nsound=${S.sound || 'speaker'}\nfocus=${$('#focus').value}\nshort=${$('#short').value}\nlong=${$('#long').value}\n`;
   S.groups.forEach(g => t += `group=${g.key}|${g.name}\n`);
   S.stations.forEach(s => t += `station=${s.g}|${s.name}|${s.url}\n`);
   return t;
@@ -238,6 +250,7 @@ function texts() {
   $('#al-set').textContent = w('alSet'); $('#al-test').textContent = w('alTest'); $('#al-stop').textContent = w('alStop');
   const a = document.querySelectorAll('#al-on button'); a[0].textContent = w('alOn'); a[1].textContent = w('alOff');
   const b = document.querySelectorAll('#al-sound button'); b[0].textContent = w('beep'); b[1].textContent = w('radio');
+  const o = document.querySelectorAll('#sound button'); o[0].textContent = w('spk'); o[1].textContent = w('rcv');
   renderAlarm();
 }
 function render() {
@@ -246,6 +259,7 @@ function render() {
   seg('h24', String(S.h24), v => { S.h24 = v; render(); dirty(); });
   seg('unit', S.unit || 'c', v => { S.unit = v; render(); dirty(); });
   seg('night', String(S.night || '0'), v => { S.night = v; render(); dirty(); });
+  seg('sound', S.sound || 'speaker', v => { S.sound = v; render(); dirty(); });
   renderPages();
   texts();
   const box = $('#groups'); box.innerHTML = '';
@@ -415,6 +429,9 @@ function renderAlarm() {
   if (document.activeElement !== $('#al-time')) $('#al-time').value = A.alarm;
   if (document.activeElement !== $('#al-vol') && A.alarm_vol) $('#al-vol').value = A.alarm_vol;
   $('#al-vol-v').textContent = $('#al-vol').value + '%';
+  const rx = $('#rx-now');
+  rx.textContent = { ok: w('rxOk'), nocodec: w('rxNoCodec'), none: w('rxNone') }[A.receiver] || '';
+  rx.style.color = A.receiver === 'ok' ? 'var(--lit)' : 'var(--dim)';
 }
 async function alarm(arg, okMsg) {
   try {
@@ -437,7 +454,7 @@ $('#al-stop').onclick = () => alarm('stop');
 const pollAlarm = () => fetch('/cmd', { method: 'POST', body: new URLSearchParams({ name: 'state' }) })
   .then(r => r.json()).then(j => { A = j; renderAlarm(); }).catch(() => {});
 pollAlarm();
-setInterval(pollAlarm, 15000);
+setInterval(pollAlarm, 5000);
 
 fetch('/api/settings').then(r => r.text()).then(t => {
   const s = parse(t);
