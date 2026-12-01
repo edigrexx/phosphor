@@ -12,6 +12,7 @@ struct ClockFace {
   bool alarm_on;
   int second;
   String update;  // newer release tag ("v1.2.0") or empty: a small notice
+  String playing; // what Spotify plays ("artist - title"), or empty: a line over the time, which moves down for it
 };
 void ClockFaces_Draw(const ClockFace &face);
 // One line of text in a box over the bottom of the page, in the current theme's font and colors (hints, prompts).
@@ -36,6 +37,7 @@ void RadioFaces_Draw(const RadioFaceData &face);
 void RadioFaces_Border();
 void WeatherFaces_Draw(const WeatherFace &face);
 void MachineLabel(const String &s, int x, int y, uint16_t color, bool shadow = false);
+void MachineLabelPitch(const String &s, int x, int y, uint16_t color, bool shadow, int pitch);
 void MachinePanel(int x, int y, int w, int h);
 void MachineShade(int x, int y, int w, int h);
 void MachineTemperature(const String &s, int x, int y, bool amiga, bool atari);

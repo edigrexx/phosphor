@@ -5,6 +5,7 @@
 #include "RadioFace.h"
 #include "Radio.h"
 #include "Settings.h"
+#include "SpotifyFace.h"
 
 using namespace vfd;
 using px::rgb;
@@ -71,10 +72,11 @@ void label(const String &s, int x, int y, uint16_t color, bool shadow = false, i
   draw(0, 0, color);
 }
 
-void bigTime(const String &s)
+// The chrome digits, y0 = top, hgt = their height (124 px; less when the Spotify line sits above).
+void bigTime(const String &s, int y0 = 24, int hgt = 124)
 {
   const Font &font = AMIGA_FONT;
-  int sx = 11, y = 24;
+  int sx = 11, y = y0;
   // Three passes over the whole mask: shadows must not cover adjacent glyphs.
   auto draw = [&](int pass) {
     int x = 20;
@@ -86,8 +88,8 @@ void bigTime(const String &s)
         uint8_t bits = MachineGlyphRow(rows, ch, r);
         for (int c = 0; c < 8; c++) {
           if (!(bits & (0x80 >> c))) continue;
-          int xx = gx + c * sx, yy = y + r * 124 / 7;
-          int sy = (r + 1) * 124 / 7 - r * 124 / 7;
+          int xx = gx + c * sx, yy = y + r * hgt / 7;
+          int sy = (r + 1) * hgt / 7 - r * hgt / 7;
           if (pass == 0) rect(xx + 6, yy + 6, sx, sy, rgb(17, 0, 34));
           else if (pass == 1) rect(xx - 2, yy - 2, sx + 4, sy + 4, 0);
           else for (int j = 0; j < sy; j += 2) {
@@ -116,7 +118,8 @@ void panel(int x0, int y0, int w, int h)
   rect(x0 + w - 2, y0, 2, h, 0);
 }
 
-void atariTime(const String &s)
+// The 2600 block digits, y0 = top, rh = height of a block row (5 rows).
+void atariTime(const String &s, int y0 = 24, int rh = 24)
 {
   // Cool rows over the warm sunset bands, one color per block row like the 2600 changed colors per line.
   static const uint16_t COLORS[] = { rgb(236, 236, 236), rgb(164, 224, 252), rgb(144, 204, 232),
@@ -127,12 +130,12 @@ void atariTime(const String &s)
     for (unsigned i = 0; i < s.length(); i++) {
       char ch = s[i];
       if (ch == ':') {
-        for (int r : { 1, 3 }) rect(x + d, 24 + r * 24 + d, 12, 12, pass ? COLORS[r] : SHADOW);
+        for (int r : { 1, 3 }) rect(x + d, y0 + r * rh + d, 12, min(12, rh), pass ? COLORS[r] : SHADOW);
         x += 24;
       } else if (ch >= '0' && ch <= '9') {
         for (int r = 0; r < 5; r++) for (int c = 0; c < 3; c++)
           if (DIGITS[ch - '0'][r] & (4 >> c))
-            rect(x + c * 26 + d, 24 + r * 24 + d, 26, 24, pass ? COLORS[r] : SHADOW);
+            rect(x + c * 26 + d, y0 + r * rh + d, 26, rh, pass ? COLORS[r] : SHADOW);
         x += 90;
       }
     }
@@ -151,8 +154,10 @@ void ClockFaces_Draw(const ClockFace &f)
     uint16_t bright = atari ? rgb(236, 236, 236) : WHITE;
     uint16_t dim = atari ? rgb(144, 144, 144) : rgb(153, 153, 170);
     uint16_t hot = atari ? rgb(252, 188, 148) : ORANGE;
-    if (amiga) { bigTime(f.time); panel(402, 14, 230, 152); }
-    else { atariTime(f.time); MachineShade(400, 0, 240, H); }
+    bool np = f.playing.length() > 0;
+    if (amiga) { bigTime(f.time, np ? 42 : 24, np ? 108 : 124); panel(402, 14, 230, 152); }
+    else { atariTime(f.time, np ? 42 : 24, np ? 21 : 24); MachineShade(400, 0, 240, H); }
+    if (np) SpotifyFace_DrawNowLine(f.playing, 20, 14, 372, bright);
     clip(400, 14, 632, 166);
     label("AL", 412, 26, f.alarm_on ? hot : dim, amiga);
     label(f.period, 412, 48, dim, amiga);
@@ -192,11 +197,14 @@ void ClockFaces_Draw(const ClockFace &f)
     if (amiga) { rect(x - 4, y - 4, 8, 8, 0); rect(x - 3, y - 3, 6, 6, ORANGE); }
     else rect((x - 4) / 4 * 4, (y - 2) / 2 * 2, 8, 4, hot);
   } else {
-    label("READY.", 30, 16, BASIC);
+    int line_end = W - theme::def().border_w - 24;
     if (f.update.length()) {  // top right, where the cursor line is empty
       String u = String(L("NEW ", "НОВАЯ ")) + f.update;
-      label(u, W - theme::def().border_w - 24 - MachineTextWidth(u), 16, BASIC_DIM);
+      label(u, line_end - MachineTextWidth(u), 16, BASIC_DIM);
+      line_end -= MachineTextWidth(u) + 16;
     }
+    if (f.playing.length()) SpotifyFace_DrawNowLine(f.playing, 30, 16, line_end - 30, BASIC_DIM);
+    else label("READY.", 30, 16, BASIC);
     if (f.cursor) rect(30, 32, 16, 16, BASIC);
     MachineBlockText(f.time, (W - MachineBlockText(f.time, 0, 0, false)) / 2, 56);
     String date = f.date, alarm = f.ringing ? f.alarm : "ALARM " + f.alarm;
@@ -248,6 +256,7 @@ void ClockFaces_Banner(const String &line)
   setStyle(saved);
 }
 void MachineLabel(const String &s, int x, int y, uint16_t color, bool shadow) { label(s, x, y, color, shadow); }
+void MachineLabelPitch(const String &s, int x, int y, uint16_t color, bool shadow, int pitch) { label(s, x, y, color, shadow, pitch); }
 void MachinePanel(int x, int y, int w, int h) { panel(x, y, w, h); }
 
 void MachineShade(int x0, int y0, int w, int h)

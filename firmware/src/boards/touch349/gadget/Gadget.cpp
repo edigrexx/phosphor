@@ -24,6 +24,8 @@
 #include "Radio.h"
 #include "RadioFace.h"
 #include "Receiver.h"
+#include "Spotify.h"
+#include "SpotifyFace.h"
 #include "Settings.h"
 #include "SettingsUi.h"
 #include "Seaside.h"
@@ -49,6 +51,7 @@ struct PageInfo {
 };
 static const PageInfo PAGES[] = {
   { Mode::Clock, "clock", "CLOCK", "ЧАСЫ", false },
+  { Mode::Spotify, "spotify", "SPOTIFY", "SPOTIFY", true },
   { Mode::Radio, "radio", "RADIO", "РАДИО", true },
   { Mode::Weather, "weather", "WEATHER", "ПОГОДА", true },
   { Mode::Timer, "timer", "TIMER", "ТАЙМЕР", true },
@@ -137,6 +140,7 @@ struct Hint {
 };
 static const Hint HINTS[] = {
   { Mode::Clock, "TAP THE BELL: ALARM ON/OFF", "ЗВОНОК: БУДИЛЬНИК ВКЛ/ВЫКЛ" },
+  { Mode::Spotify, "SWIPE UP/DOWN: VOLUME", "ВВЕРХ/ВНИЗ: ГРОМКОСТЬ" },
   { Mode::Radio, "TAP: PLAY / STOP", "НАЖМИ: ИГРАТЬ / СТОП" },
   { Mode::Weather, "SWIPE LEFT/RIGHT: NEXT PAGE", "ВЛЕВО/ВПРАВО: СТРАНИЦА" },
   { Mode::Timer, "TAP: START / PAUSE", "НАЖМИ: СТАРТ / ПАУЗА" },
@@ -391,8 +395,12 @@ static void drawSecondDot(int second)
   rect(x - 4, y - 4, 8, 8, HOT);
 }
 
+static bool clock_line = false;  // the Spotify line is on the clock (the page then redraws often, it may scroll)
+
 static void drawClock(const DateTime &now)
 {
+  String np = SpotifyFace_NowLine(Spotify_Now());
+  clock_line = np.length() > 0;
   if (theme::current() != theme::VFD) {
     if (theme::current() == theme::C64 || !RetroWorld_Draw()) clear();
     int wd = weekday(now.year, now.month, now.day);
@@ -405,13 +413,15 @@ static void drawClock(const DateTime &now)
                        settings::h24() ? "24H" : now.hour < 12 ? "AM" : "PM",
                        two(alarm_h) + ":" + two(alarm_m), alarm_on, now.second,
                        UpdateCheck_Newer() };
+    face.playing = np;
     ClockFaces_Draw(face);
     return;
   }
   clear();
   String hm = hhmm(now);
+  if (clock_line) SpotifyFace_DrawNowLine(np, 20, 6, 600, LIT);  // over the digits, which move down for it
   // VFD draws ghost 8s, so the digits fill their cells; the machines show only the lit ones, which leaves a gap on the left
-  seg(hm.c_str(), theme::current() == theme::VFD ? 20 : 10, 24, 78, 124, 12, 12, { LIT, HALO, GHOST });
+  seg(hm.c_str(), theme::current() == theme::VFD ? 20 : 10, clock_line ? 32 : 24, 78, clock_line ? 116 : 124, 12, 12, { LIT, HALO, GHOST });
   drawSecondDot(now.second);
   bool alarm_lit = alarm_on && (!ringing || blinkOn(300));
   text("AL", 412, 26, 2, alarm_on ? HOT_INK : GHOST_INK);
@@ -453,6 +463,37 @@ static void drawVolumeBar(int x, int y)
 }
 
 static bool radio_world = false;
+
+static uint32_t spotify_vol_ms = 0;  // a swipe changed the Spotify volume: its bar shows for a moment
+
+static void drawSpotify(const DateTime &now)
+{
+  SpotifyFace_Draw(Spotify_Now(), hhmm(now), state.name + ".local", spotify_vol_ms && millis() - spotify_vol_ms < VOLUME_SHOW_MS);
+}
+
+static void tapSpotify(int x, int y)
+{
+  switch (SpotifyFace_Hit(x, y)) {
+    case SpotifyButton::Prev: Spotify_Prev(); break;
+    case SpotifyButton::Toggle: Spotify_Toggle(); break;
+    case SpotifyButton::Next: Spotify_Next(); break;
+    case SpotifyButton::Like: Spotify_LikeToggle(); break;
+    case SpotifyButton::Shuffle: Spotify_ShuffleToggle(); break;
+    default: break;
+  }
+}
+
+// A swipe on the Spotify page: the volume of the device it plays on (when that device has one).
+static bool spotifyVolume(int dir)
+{
+  SpotifyNow n = Spotify_Now();
+  if (state.mode != Mode::Spotify || !n.active || n.volume < 0) return false;
+  int v = n.volume, step = (dir > 0 ? v < 20 : v <= 20) ? 5 : 10;
+  Spotify_SetVolume(constrain(v + dir * step, 0, 100));
+  spotify_vol_ms = millis();
+  state.dirty = true;
+  return true;
+}
 
 static void drawRadio(const DateTime &now)
 {
@@ -974,6 +1015,7 @@ void Gadget_Begin(uint16_t *canvas, I2cMasterBus *bus, void (*amp)(bool))
   alarm_vol = constrain(prefs.getUChar("al_vol", 80), 10, 100);
   egg_set_s = constrain(prefs.getUShort("egg", 600), 0, 99 * 60);
   if (settings::receiverOut()) Receiver_Begin();  // only when used: its task and socket cost internal RAM
+  Spotify_Begin();
   Radio_Begin(bus, amp);
   Radio_SetVolume(prefs.getUChar("volume", 30));
   int st = prefs.getUChar("st2", 6);
@@ -1101,6 +1143,8 @@ void Gadget_Tick(const DateTime &now)
 {
   settings::tick();
   if (settings::receiverOut()) Receiver_Begin();  // switched on in the settings: start the link now
+  Spotify_Tick();
+  Spotify_Fast(board().displayOn() && (state.mode == Mode::Spotify || state.mode == Mode::Clock));
   hintTick();
   dimTick(now);
   SettingsUi_Tick();
@@ -1138,7 +1182,7 @@ void Gadget_Tick(const DateTime &now)
 
 bool Gadget_Draws(Mode m)
 {
-  return m == Mode::Clock || m == Mode::Radio || m == Mode::Weather || m == Mode::Aquarium || m == Mode::Snow || m == Mode::Timer ||
+  return m == Mode::Clock || m == Mode::Radio || m == Mode::Spotify || m == Mode::Weather || m == Mode::Aquarium || m == Mode::Snow || m == Mode::Timer ||
          m == Mode::Fire || m == Mode::Sea || m == Mode::Study || m == Mode::Wave || m == Mode::Lava ||
          m == Mode::Hourglass || m == Mode::Settings || m == Mode::Tools || m == Mode::Play || m == Mode::App;
 }
@@ -1148,6 +1192,7 @@ void Gadget_Render(const DateTime &now)
   switch (state.mode) {
     case Mode::Clock: drawClock(now); break;
     case Mode::Radio: drawRadio(now); break;
+    case Mode::Spotify: drawSpotify(now); break;
     case Mode::Weather: drawWeather(); break;
     case Mode::Timer: drawTimer(); break;
     case Mode::Aquarium: {
@@ -1174,7 +1219,7 @@ void Gadget_Render(const DateTime &now)
     default: break;
   }
   // volume bar over the other pages while it changes (the radio page has it in its title line)
-  if (state.mode != Mode::Radio && volume_shown_ms && millis() - volume_shown_ms < VOLUME_SHOW_MS) {
+  if (state.mode != Mode::Radio && state.mode != Mode::Spotify && volume_shown_ms && millis() - volume_shown_ms < VOLUME_SHOW_MS) {
     rect(140, 62, 360, 46, BG);
     frame(140, 62, 360, 46, DIM);
     drawVolumeBar(158, 78);
@@ -1197,8 +1242,9 @@ static uint32_t frameMsBase(Mode m)
 {
   if (volume_shown_ms && millis() - volume_shown_ms < VOLUME_SHOW_MS + 100) return 100;
   switch (m) {
-    case Mode::Clock: return theme::current() == theme::C64 ? 50 : ringing ? 150 : 500;
-    case Mode::Radio: return 50;
+    case Mode::Clock: return theme::current() == theme::C64 ? 50 : clock_line ? 60 : ringing ? 150 : 500;
+    case Mode::Radio:
+    case Mode::Spotify: return 50;
     case Mode::Weather: return 60;
     case Mode::Aquarium: return 50;
     case Mode::Snow:
@@ -1338,6 +1384,7 @@ void Gadget_Gesture(Gesture g, int x, int y)
         SettingsUi_Step(1);
         break;
       }
+      if (spotifyVolume(1)) return;
       changeVolume(Radio_Volume() < 20 ? 5 : 10);
       return;
     case Gesture::SwipeDown:
@@ -1345,6 +1392,7 @@ void Gadget_Gesture(Gesture g, int x, int y)
         SettingsUi_Step(-1);
         break;
       }
+      if (spotifyVolume(-1)) return;
       changeVolume(Radio_Volume() <= 20 ? -5 : -10);
       return;
     case Gesture::LongPress:
@@ -1378,6 +1426,7 @@ void Gadget_Gesture(Gesture g, int x, int y)
       switch (state.mode) {
         case Mode::Clock: tapClock(x, y); break;
         case Mode::Radio: tapRadio(x, y); break;
+        case Mode::Spotify: tapSpotify(x, y); break;
         case Mode::Weather:  // the next days for 12 s; a second tap goes back
           forecast_until = forecast_until && (int32_t)(millis() - forecast_until) < 0 ? 0 : millis() + 12000;
           break;
@@ -1425,6 +1474,7 @@ String Gadget_Command(const String &name, const String &arg)
              (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
     return b;
   }
+  if (name == "spotify") return Spotify_Command(arg);
   if (name == "hints") {  // "reset": every first-visit hint shows again
     if (arg == "reset") {
       hints_seen = 0;
@@ -1537,13 +1587,15 @@ String Gadget_Command(const String &name, const String &arg)
   float ax, ay, az;
   Motion_Raw(ax, ay, az);
   static const char *const RX[] = { "none", "nocodec", "ok" };
-  char json[1000];
+  char json[1200];
   snprintf(json, sizeof(json),
            "{\"sound\":\"%s\",\"receiver\":\"%s\",\"theme\":\"%s\",\"natural_scenes\":%s,\"radio\":\"%s\",\"station\":%d,\"station_name\":\"%s\",\"title\":\"%s\",\"volume\":%d,"
            "\"alarm\":\"%02d:%02d\",\"alarm_on\":%s,\"alarm_sound\":\"%s\",\"alarm_vol\":%d,\"ringing\":%s,\"timer\":\"%s\",\"timer_state\":%d,\"accel\":[%.2f,%.2f,%.2f],%s,%s}",
            settings::receiverOut() ? "receiver" : "speaker", RX[(int)Receiver_Link()], theme::def().key, theme::naturalScenes() ? "true" : "false", RS[(int)Radio_State()], Radio_Station(), settings::station(Radio_Station()).name.c_str(), title.c_str(), Radio_Volume(), alarm_h,
            alarm_m, alarm_on ? "true" : "false", alarm_sound == ALARM_RADIO ? "radio" : "beep", alarm_vol, ringing ? "true" : "false", mss((eggLeftMs() + 999) / 1000).c_str(), (int)phase, ax, ay, az, RadioFace_Status().c_str(), Receiver_StatusJson().c_str());
-  return json;
+  String out = json;  // + what Spotify plays
+  if (out.endsWith("}")) out = out.substring(0, out.length() - 1) + ",\"spotify\":" + Spotify_StatusJson() + "}";
+  return out;
 }
 
 // The i-th listed page (see Gadget.h) as an index into PAGES, -1 past the end.

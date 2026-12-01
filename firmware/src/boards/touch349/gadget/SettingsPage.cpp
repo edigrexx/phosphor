@@ -96,6 +96,21 @@ button.warn:hover { border-color: var(--hot); color: var(--hot); }
   </section>
 
   <section>
+    <h2>Spotify</h2>
+    <p class="current"><span id="t-sp-now">Spotify:</span> <b id="sp-now">…</b></p>
+    <div class="row">
+      <input id="sp-id" type="text" placeholder="Client ID" autocomplete="off" spellcheck="false">
+      <button class="primary shrink" id="sp-login">Sign in</button>
+    </div>
+    <div class="row" id="sp-step2" style="margin-top:10px" hidden>
+      <input id="sp-code" type="text" placeholder="The address you landed on: http://127.0.0.1:8888/callback?code=…" autocomplete="off" spellcheck="false">
+      <button class="primary shrink" id="sp-done">Done</button>
+    </div>
+    <div class="tools"><button id="sp-logout">Sign out</button></div>
+    <p class="hint" id="t-sp-hint">1. At developer.spotify.com/dashboard create an app: Redirect URI http://127.0.0.1:8888/callback, API: Web API. Copy its Client ID into the field above. 2. Press Sign in and allow access. 3. The browser then opens a page that does not load (127.0.0.1…): copy its whole address into the second field and press Done. Applied at once, no need to press Save. Controls need Spotify Premium.</p>
+  </section>
+
+  <section>
     <h2 id="t-snd">Sound</h2>
     <div class="row" style="flex-wrap:wrap;gap:18px;align-items:center">
       <div class="seg shrink" id="sound"><button data-v="speaker">Built-in speaker</button><button data-v="receiver">Receiver</button></div>
@@ -186,6 +201,7 @@ const RU = {
   't-title': 'Настройки', 't-sub': 'Изменения применяются на устройстве после нажатия «Сохранить».', 't-loc': 'Город', 't-now': 'Погода и время для',
   't-alarm': 'Будильник', 't-alarm-now': 'Будильник:', 't-al-sound': 'Звук', 't-al-vol': 'Громкость будильника',
   't-alarm-hint': 'Применяется сразу, «Сохранить» нажимать не нужно. Каждый день в это время будильник начинает тихо и за минуту доходит до своей громкости. Со звуком «Сигнал» играющее радио встаёт на паузу, а после будильника радио и его громкость возвращаются. Касание экрана выключает будильник.',
+  't-sp-now': 'Spotify:', 't-sp-hint': '1. На developer.spotify.com/dashboard создайте приложение: Redirect URI http://127.0.0.1:8888/callback, API: Web API. Скопируйте его Client ID в поле выше. 2. Нажмите «Войти» и разрешите доступ. 3. Браузер откроет страницу, которая не загрузится (127.0.0.1…): скопируйте её адрес целиком во второе поле и нажмите «Готово». Применяется сразу, «Сохранить» нажимать не нужно. Для управления нужен Spotify Premium.',
   't-snd': 'Звук', 't-snd-hint': 'Приёмник — маленькая коробочка возле колонки (ESP32-C3 + VS1003B, подключена к её AUX / Line in). Радио, будильник и сигналы играют на ней в стерео по Wi-Fi. Пока приёмник в сети, встроенный динамик молчит (будильник звонит на обоих — вдруг колонка выключена); без приёмника играет встроенный динамик. После изменения нажмите «Сохранить».',
   't-disp': 'Экран', 't-lang': 'Язык', 't-clock': 'Часы', 't-unit': 'Температура', 't-night': 'Ночью тише (экран на 15%)', 't-pages': 'Страницы', 't-pages-hint': 'Страницы, которые листаются на устройстве. Снимите галочки с ненужных; часы и эта страница настроек остаются всегда.', 't-pomo': 'Таймер фокуса (минуты)', 't-focus': 'Фокус',
   't-short': 'Короткий перерыв', 't-long': 'Длинный перерыв', 't-radio': 'Радио',
@@ -200,12 +216,18 @@ const W = {
         exp: 'Export list', imp: 'Import list', modeS: 'Search', modeU: 'Stream URL', loading: 'Searching…', unsaved: 'Not saved yet', try: 'test first',
         alSet: 'Set', alOn: 'On', alOff: 'Off', off: 'Off', alTest: 'Test ring', alStop: 'Stop ringing', alIsOn: 'on at', alIsOff: 'off',
         alRing: 'ringing now', alDone: 'Alarm set for', alErr: 'The device did not answer', beep: 'Beeps', radio: 'Radio',
+        spLogin: 'Sign in', spDone: 'Done', spOut: 'Sign out', spNoApp: 'not set up', spSignedOut: 'not signed in', spSigning: 'waiting for the sign-in…',
+        spOk: 'signed in', spPlaying: 'playing', spPaused: 'paused', spIdle: 'nothing playing', spOpened: 'Allow access in the new tab, then paste the address here',
+        spAddr: 'The address you landed on: http://127.0.0.1:8888/callback?code=…',
         spk: 'Built-in speaker', rcv: 'Receiver', rxOk: 'receiver connected', rxNoCodec: 'receiver found, but its codec module does not answer', rxNone: 'no receiver on the network' },
   ru: { search: 'Найти', city: 'Поиск города', st: 'Название станции, жанр или страна', save: 'Сохранить', saved: 'Сохранено. Устройство обновлено.',
         add: 'Добавить', test: '▶ Проверить', group: '+ Группа', del: 'Удалить', none: 'Станций пока нет', found0: 'Ничего не найдено', testing: 'Играет на устройстве…',
         exp: 'Экспорт списка', imp: 'Импорт списка', modeS: 'Поиск', modeU: 'Адрес потока', loading: 'Ищу…', unsaved: 'Не сохранено', try: 'проверьте',
         alSet: 'Установить', alOn: 'Вкл', alOff: 'Выкл', off: 'Выкл', alTest: 'Проверить звонок', alStop: 'Остановить', alIsOn: 'включён на', alIsOff: 'выключен',
         alRing: 'звонит сейчас', alDone: 'Будильник установлен на', alErr: 'Устройство не ответило', beep: 'Сигнал', radio: 'Радио',
+        spLogin: 'Войти', spDone: 'Готово', spOut: 'Выйти', spNoApp: 'не настроен', spSignedOut: 'вход не выполнен', spSigning: 'жду входа…',
+        spOk: 'вход выполнен', spPlaying: 'играет', spPaused: 'на паузе', spIdle: 'ничего не играет', spOpened: 'Разрешите доступ в новой вкладке, потом вставьте адрес сюда',
+        spAddr: 'Адрес, куда вас перекинуло: http://127.0.0.1:8888/callback?code=…',
         spk: 'Встроенный динамик', rcv: 'Приёмник у колонки', rxOk: 'приёмник на связи', rxNoCodec: 'приёмник найден, но его модуль VS1003B не отвечает', rxNone: 'приёмника в сети нет' }
 };
 const w = k => (W[S.lang] || W.en)[k];
@@ -251,6 +273,8 @@ function texts() {
   const a = document.querySelectorAll('#al-on button'); a[0].textContent = w('alOn'); a[1].textContent = w('alOff');
   const b = document.querySelectorAll('#al-sound button'); b[0].textContent = w('beep'); b[1].textContent = w('radio');
   const o = document.querySelectorAll('#sound button'); o[0].textContent = w('spk'); o[1].textContent = w('rcv');
+  $('#sp-login').textContent = w('spLogin'); $('#sp-done').textContent = w('spDone'); $('#sp-logout').textContent = w('spOut');
+  $('#sp-code').placeholder = w('spAddr');
   renderAlarm();
 }
 function render() {
@@ -429,6 +453,7 @@ function renderAlarm() {
   if (document.activeElement !== $('#al-time')) $('#al-time').value = A.alarm;
   if (document.activeElement !== $('#al-vol') && A.alarm_vol) $('#al-vol').value = A.alarm_vol;
   $('#al-vol-v').textContent = $('#al-vol').value + '%';
+  renderSpotify(A.spotify);
   const rx = $('#rx-now');
   rx.textContent = { ok: w('rxOk'), nocodec: w('rxNoCodec'), none: w('rxNone') }[A.receiver] || '';
   rx.style.color = A.receiver === 'ok' ? 'var(--lit)' : 'var(--dim)';
@@ -442,6 +467,40 @@ async function alarm(arg, okMsg) {
     if (okMsg) status(okMsg, 'ok');
   } catch (e) { status(w('alErr') + (e.message ? ': ' + e.message : ''), 'err'); }
 }
+// Spotify: sign-in and status, through POST /cmd name=spotify (the device keeps the sign-in itself).
+function renderSpotify(sp) {
+  const now = $('#sp-now');
+  if (!sp) { now.textContent = '…'; return; }
+  let t = { noapp: w('spNoApp'), signedout: w('spSignedOut'), signingin: w('spSigning'), ok: w('spOk'), error: sp.error }[sp.link] || sp.link;
+  if (sp.link === 'ok') t += ' · ' + (sp.active ? `${sp.playing ? w('spPlaying') : w('spPaused')}: ${sp.artist} — ${sp.title}` : w('spIdle'));
+  if (sp.error) t += ' · ' + sp.error;
+  now.textContent = t;
+  now.style.color = sp.link === 'ok' ? 'var(--lit)' : 'var(--dim)';
+  $('#sp-logout').hidden = sp.link !== 'ok';
+  if (sp.link === 'signingin') $('#sp-step2').hidden = false;
+  if (sp.link === 'ok') $('#sp-step2').hidden = true;
+}
+async function spotify(arg) {
+  const r = await fetch('/cmd', { method: 'POST', body: new URLSearchParams({ name: 'spotify', arg }) });
+  const j = await r.json();
+  if (j.error) status(j.error, 'err');
+  return j;
+}
+$('#sp-login').onclick = async () => {
+  const id = $('#sp-id').value.trim();
+  if (!id) { $('#sp-id').focus(); return; }
+  const j = await spotify('login:' + id);
+  if (j.url) { window.open(j.url, '_blank'); $('#sp-step2').hidden = false; status(w('spOpened'), 'ok'); $('#sp-code').focus(); }
+};
+$('#sp-done').onclick = async () => {
+  const v = $('#sp-code').value.trim();
+  if (!v) return;
+  const j = await spotify('code:' + v);
+  if (j.ok) { status(w('spSigning'), 'ok'); $('#sp-code').value = ''; setTimeout(pollAlarm, 2500); setTimeout(pollAlarm, 6000); }
+};
+$('#sp-code').onkeydown = e => { if (e.key === 'Enter') $('#sp-done').click(); };
+$('#sp-logout').onclick = async () => { renderSpotify(await spotify('logout')); };
+
 $('#al-set').onclick = () => {
   const v = $('#al-time').value;  // "HH:MM"
   if (/^\d{2}:\d{2}/.test(v)) alarm(v.slice(0, 5), `${w('alDone')} ${v.slice(0, 5)}`);
