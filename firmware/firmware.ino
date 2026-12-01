@@ -10,6 +10,8 @@
 #include "src/core/Audio.h"
 #include "src/core/Watchdog.h"
 #include <Preferences.h>
+#include <esp_heap_caps.h>
+#include <mbedtls/platform.h>
 #ifndef BOARD_TOUCH349
 #error "Phosphor only supports the Waveshare ESP32-S3-Touch-LCD-3.49: build with -DBOARD_TOUCH349 (see build.sh)"
 #endif
@@ -192,6 +194,14 @@ static void audioInitTask(void *)
 void setup()
 {
   Watchdog_LastRestartWhy();  // read the breadcrumb of the last restart before anything else runs
+  // mbedTLS in this core allocates only internal RAM, and an HTTPS connection needs a ~17 KB block of it that is rarely
+  // free once Wi-Fi, the display and the radio are up (https stations and API calls failed). PSRAM first instead.
+  mbedtls_platform_set_calloc_free(
+    [](size_t n, size_t size) -> void * {
+      void *p = heap_caps_calloc(n, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+      return p ? p : heap_caps_calloc(n, size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    },
+    heap_caps_free);
   Serial.begin(115200);
   delay(300);
 

@@ -6,6 +6,9 @@
 #include "Apps.h"
 #include "RetroScene.h"
 #include <Preferences.h>
+#include <HTTPClient.h>
+#include <NetworkClientSecure.h>
+#include <esp_heap_caps.h>
 #include "../../../core/Assets.h"
 #include "../../../core/net.h"
 #include "../../../core/state.h"
@@ -970,7 +973,7 @@ void Gadget_Begin(uint16_t *canvas, I2cMasterBus *bus, void (*amp)(bool))
   alarm_sound = prefs.getUChar("al_snd", ALARM_BEEPS) == ALARM_RADIO ? ALARM_RADIO : ALARM_BEEPS;
   alarm_vol = constrain(prefs.getUChar("al_vol", 80), 10, 100);
   egg_set_s = constrain(prefs.getUShort("egg", 600), 0, 99 * 60);
-  Receiver_Begin();
+  if (settings::receiverOut()) Receiver_Begin();  // only when used: its task and socket cost internal RAM
   Radio_Begin(bus, amp);
   Radio_SetVolume(prefs.getUChar("volume", 30));
   int st = prefs.getUChar("st2", 6);
@@ -1097,6 +1100,7 @@ static void dimTick(const DateTime &now)
 void Gadget_Tick(const DateTime &now)
 {
   settings::tick();
+  if (settings::receiverOut()) Receiver_Begin();  // switched on in the settings: start the link now
   hintTick();
   dimTick(now);
   SettingsUi_Tick();
@@ -1402,6 +1406,25 @@ void Gadget_Gesture(Gesture g, int x, int y)
 
 String Gadget_Command(const String &name, const String &arg)
 {
+  if (name == "tlstest") {  // diagnostics: an HTTPS GET of arg, with the internal heap around it
+    size_t before = heap_caps_get_free_size(MALLOC_CAP_INTERNAL), block = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
+    uint32_t t0 = millis();
+    int code = -1;
+    {
+      NetworkClientSecure client;
+      client.setInsecure();
+      HTTPClient http;
+      if (http.begin(client, arg)) {
+        code = http.GET();
+        http.end();
+      }
+    }
+    char b[220];
+    snprintf(b, sizeof(b), "{\"code\":%d,\"ms\":%lu,\"heap_before\":%u,\"block_before\":%u,\"heap_after\":%u,\"heap_min_ever\":%u,\"psram_free\":%u}", code,
+             (unsigned long)(millis() - t0), (unsigned)before, (unsigned)block, (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+    return b;
+  }
   if (name == "hints") {  // "reset": every first-visit hint shows again
     if (arg == "reset") {
       hints_seen = 0;

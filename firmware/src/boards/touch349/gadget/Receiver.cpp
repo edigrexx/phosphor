@@ -144,6 +144,7 @@ static void senderTask(void *)
 
 void Receiver_Begin()
 {
+  if (ring) return;  // already running
   ring = xRingbufferCreateWithCaps(RING_BYTES, RINGBUF_TYPE_BYTEBUF, MALLOC_CAP_SPIRAM);
   if (!ring) {
     Serial.println("receiver: no memory for the ring");

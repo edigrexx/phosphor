@@ -19,7 +19,7 @@ constexpr int RECEIVER_PACKET_PCM = 1440;  // 360 stereo frames, 7.5 ms
 
 enum class ReceiverLink : uint8_t { None, NoCodec, Ok };
 
-void Receiver_Begin();
+void Receiver_Begin();  // starts the link; again does nothing. Not started at all while the setting is "speaker".
 // The audio task, with every block of 48 kHz stereo on its way to the speaker. Does nothing unless Receiver_Active().
 void Receiver_Push(const int16_t *stereo, int frames);
 // The sound goes to the receiver now: the setting asks for it and a box with a working codec was heard lately.
