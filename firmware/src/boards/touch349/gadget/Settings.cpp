@@ -22,6 +22,7 @@ struct Values {
   int night = 0;  // night dim window, index into NIGHTS (0 = off)
   String hide;    // comma list of hidden page keys
   bool rx = false;  // sound to a receiver box
+  String claude;    // claude-usage relay address
   RadioGroup groups[MAX_GROUPS];
   int n_groups = 0;
   RadioStation stations[MAX_STATIONS];
@@ -71,6 +72,7 @@ static String serialize(const Values &v)
   out += "night=" + String(v.night) + "\n";
   out += "hide=" + v.hide + "\n";
   out += String("sound=") + (v.rx ? "receiver" : "speaker") + "\n";
+  out += "claude=" + v.claude + "\n";
   out += "focus=" + String(v.focus) + "\n";
   out += "short=" + String(v.short_b) + "\n";
   out += "long=" + String(v.long_b) + "\n";
@@ -108,6 +110,11 @@ static bool parse(const String &body, Values &v, String &err)
       v.hide = clean(val, 120);
     }
     else if (k == "sound") v.rx = val.startsWith("rec");
+    else if (k == "claude") {
+      val.trim();
+      if (val.length() && !val.startsWith("http://") && !val.startsWith("https://")) val = "http://" + val;
+      v.claude = clean(val, 120);
+    }
     else if (k == "focus") v.focus = val.toInt();
     else if (k == "short") v.short_b = val.toInt();
     else if (k == "long") v.long_b = val.toInt();
@@ -245,6 +252,7 @@ bool apply(const String &body, String &err)
 uint32_t version() { return ver; }
 bool ru() { return cur.ru; }
 bool receiverOut() { return cur.rx; }
+String claudeUrl() { return cur.claude; }
 bool h24() { return cur.h24; }
 bool fahrenheit() { return cur.fahr; }
 int nightMode() { return cur.night; }

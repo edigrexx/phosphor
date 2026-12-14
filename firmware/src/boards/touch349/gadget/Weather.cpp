@@ -3,6 +3,7 @@
 #include "Weather.h"
 #include <HTTPClient.h>
 #include <WiFi.h>
+#include <freertos/idf_additions.h>
 
 #include "Settings.h"
 
@@ -157,7 +158,8 @@ static void weatherTask(void *)
 void Weather_Begin()
 {
   mx = xSemaphoreCreateMutex();
-  xTaskCreatePinnedToCore(weatherTask, "weather", 6144, nullptr, 1, nullptr, 0);
+  // stack in PSRAM: internal RAM is scarce, and the task never writes flash
+  xTaskCreatePinnedToCoreWithCaps(weatherTask, "weather", 6144, nullptr, 1, nullptr, 0, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 }
 
 WeatherNow Weather_Get()

@@ -111,6 +111,13 @@ button.warn:hover { border-color: var(--hot); color: var(--hot); }
   </section>
 
   <section>
+    <h2>Claude</h2>
+    <label id="t-cl-url" for="claude-url">Address of the claude-usage server</label>
+    <input id="claude-url" type="text" placeholder="http://192.168.1.10:8787" autocomplete="off" spellcheck="false">
+    <p class="hint" id="t-cl-hint">The Claude page shows your plan's 5-hour and weekly limits. They come from the claude-usage relay (server/claude-usage in the firmware repository), which Claude Code on your computers feeds after every answer. Press Save after changing.</p>
+  </section>
+
+  <section>
     <h2 id="t-snd">Sound</h2>
     <div class="row" style="flex-wrap:wrap;gap:18px;align-items:center">
       <div class="seg shrink" id="sound"><button data-v="speaker">Built-in speaker</button><button data-v="receiver">Receiver</button></div>
@@ -195,12 +202,13 @@ button.warn:hover { border-color: var(--hot); color: var(--hot); }
 
 <script>
 const $ = s => document.querySelector(s);
-let S = { city: '', lat: 0, lon: 0, lang: 'en', h24: '1', unit: 'c', night: '0', hide: '', sound: 'speaker', focus: 25, short: 5, long: 15, groups: [], stations: [] };
+let S = { city: '', lat: 0, lon: 0, lang: 'en', h24: '1', unit: 'c', night: '0', hide: '', sound: 'speaker', claude: '', focus: 25, short: 5, long: 15, groups: [], stations: [] };
 
 const RU = {
   't-title': 'Настройки', 't-sub': 'Изменения применяются на устройстве после нажатия «Сохранить».', 't-loc': 'Город', 't-now': 'Погода и время для',
   't-alarm': 'Будильник', 't-alarm-now': 'Будильник:', 't-al-sound': 'Звук', 't-al-vol': 'Громкость будильника',
   't-alarm-hint': 'Применяется сразу, «Сохранить» нажимать не нужно. Каждый день в это время будильник начинает тихо и за минуту доходит до своей громкости. Со звуком «Сигнал» играющее радио встаёт на паузу, а после будильника радио и его громкость возвращаются. Касание экрана выключает будильник.',
+  't-cl-url': 'Адрес сервера claude-usage', 't-cl-hint': 'Экран Claude показывает лимиты вашего тарифа на 5 часов и на неделю. Они берутся с сервера claude-usage (server/claude-usage в репозитории прошивки), куда Claude Code на ваших компьютерах отправляет их после каждого ответа. После изменения нажмите «Сохранить».',
   't-sp-now': 'Spotify:', 't-sp-hint': '1. На developer.spotify.com/dashboard создайте приложение: Redirect URI http://127.0.0.1:8888/callback, API: Web API. Скопируйте его Client ID в поле выше. 2. Нажмите «Войти» и разрешите доступ. 3. Браузер откроет страницу, которая не загрузится (127.0.0.1…): скопируйте её адрес целиком во второе поле и нажмите «Готово». Применяется сразу, «Сохранить» нажимать не нужно. Для управления нужен Spotify Premium.',
   't-snd': 'Звук', 't-snd-hint': 'Приёмник — маленькая коробочка возле колонки (ESP32-C3 + VS1003B, подключена к её AUX / Line in). Радио, будильник и сигналы играют на ней в стерео по Wi-Fi. Пока приёмник в сети, встроенный динамик молчит (будильник звонит на обоих — вдруг колонка выключена); без приёмника играет встроенный динамик. После изменения нажмите «Сохранить».',
   't-disp': 'Экран', 't-lang': 'Язык', 't-clock': 'Часы', 't-unit': 'Температура', 't-night': 'Ночью тише (экран на 15%)', 't-pages': 'Страницы', 't-pages-hint': 'Страницы, которые листаются на устройстве. Снимите галочки с ненужных; часы и эта страница настроек остаются всегда.', 't-pomo': 'Таймер фокуса (минуты)', 't-focus': 'Фокус',
@@ -244,7 +252,7 @@ function parse(text) {
   return s;
 }
 function serialize() {
-  let t = `city=${S.city}\nlat=${S.lat}\nlon=${S.lon}\nlang=${S.lang}\nh24=${S.h24}\nunit=${S.unit}\nnight=${S.night || 0}\nhide=${S.hide || ''}\nsound=${S.sound || 'speaker'}\nfocus=${$('#focus').value}\nshort=${$('#short').value}\nlong=${$('#long').value}\n`;
+  let t = `city=${S.city}\nlat=${S.lat}\nlon=${S.lon}\nlang=${S.lang}\nh24=${S.h24}\nunit=${S.unit}\nnight=${S.night || 0}\nhide=${S.hide || ''}\nsound=${S.sound || 'speaker'}\nclaude=${$('#claude-url').value.trim()}\nfocus=${$('#focus').value}\nshort=${$('#short').value}\nlong=${$('#long').value}\n`;
   S.groups.forEach(g => t += `group=${g.key}|${g.name}\n`);
   S.stations.forEach(s => t += `station=${s.g}|${s.name}|${s.url}\n`);
   return t;
@@ -314,7 +322,7 @@ function render() {
   $('#add-group').disabled = S.groups.length >= 7;
   fillGroupSelect();
 }
-const PAGES = [['clock', 'Clock', 'Часы', 1], ['radio', 'Radio', 'Радио'], ['weather', 'Weather', 'Погода'], ['timer', 'Timer', 'Таймер'],
+const PAGES = [['clock', 'Clock', 'Часы', 1], ['spotify', 'Spotify', 'Spotify'], ['claude', 'Claude', 'Claude'], ['radio', 'Radio', 'Радио'], ['weather', 'Weather', 'Погода'], ['timer', 'Timer', 'Таймер'],
   ['study', 'Focus', 'Фокус'], ['hourglass', 'Hourglass', 'Песочные часы'], ['aquarium', 'Fish tank', 'Аквариум'], ['snow', 'Snow', 'Снег'],
   ['fire', 'Fireplace', 'Камин'], ['sea', 'Lighthouse', 'Маяк'], ['wave', 'Ship', 'Корабль'], ['lava', 'Lava lamp', 'Лава-лампа'],
   ['tools', 'Tools', 'Инструменты'], ['play', 'Play', 'Игры'], ['settings', 'Settings', 'Настройки', 1]];
@@ -519,6 +527,8 @@ fetch('/api/settings').then(r => r.text()).then(t => {
   const s = parse(t);
   Object.assign(S, s);
   $('#focus').value = S.focus; $('#short').value = S.short; $('#long').value = S.long;
+  $('#claude-url').value = S.claude || '';
+  $('#claude-url').oninput = dirty;
   render(); status('');
 });
 </script>

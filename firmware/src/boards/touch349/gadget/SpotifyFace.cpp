@@ -8,9 +8,11 @@
 #include "Theme.h"
 #include "ThemeFonts.h"
 #include "Vfd.h"
+#include "PageKit.h"
 
 using namespace vfd;
 using px::rgb;
+using namespace pagekit;
 
 namespace {
 
@@ -27,46 +29,6 @@ const char *const HEART_O[] = { ".##.##.", "#..#..#", "#.....#", "#.....#", ".#.
 const char *const SHUFFLE[] = { "......#..", "##...####", "..#.#..#.", "...#.....", "..#.#..#.", "##...####", "......#.." };
 const char *const NOTE[] = { "...#####", "...#...#", "...#...#", "...#...#", ".###.###", "####.###", ".##...#." };
 const char *const MARK[] = { "#...", "##..", "###.", "####", "###.", "##..", "#..." };
-
-// Colors of the current theme, the same ones its radio page uses.
-struct Look {
-  bool vfd, amiga, atari, c64;
-  uint16_t bright, dim, accent, ghost, halo, accent_halo;
-};
-Look lk;
-
-void setLook()
-{
-  theme::Id t = theme::current();
-  lk = {};
-  lk.vfd = t == theme::VFD, lk.amiga = t == theme::AMIGA, lk.atari = t == theme::ATARI, lk.c64 = t == theme::C64;
-  if (lk.vfd) lk.bright = LIT, lk.dim = DIM, lk.accent = HOT, lk.ghost = GHOST, lk.halo = HALO, lk.accent_halo = HOTH;
-  else if (lk.amiga) lk.bright = rgb(255, 255, 255), lk.dim = rgb(153, 153, 170), lk.accent = rgb(255, 153, 0), lk.ghost = rgb(85, 85, 102);
-  else if (lk.atari) lk.bright = rgb(236, 236, 236), lk.dim = rgb(144, 144, 144), lk.accent = rgb(252, 188, 148), lk.ghost = rgb(68, 68, 68);
-  else lk.bright = rgb(255, 255, 255), lk.dim = rgb(108, 94, 181), lk.accent = rgb(184, 199, 111), lk.ghost = rgb(80, 70, 150);
-}
-
-// Text in the theme's font: the VFD dot font with its glow, or the machine font (lower case kept, Amiga shadow).
-void say(const String &s, int x, int y, int p, uint16_t c, uint16_t halo = NONE)
-{
-  if (lk.vfd) text(s.c_str(), x, y, p, p == 2 ? 2 : p - 1, { c, halo });
-  else MachineLabelPitch(s, x, y, c, lk.amiga, p);
-}
-
-// One line in a box of width w; wider lines scroll round.
-void marquee(const String &s, int x, int y, int w, int p, uint16_t c, uint16_t halo = NONE)
-{
-  int tw = textWidth(s.c_str(), p);
-  clip(x, max(0, y - 3 * p), x + w, min(H, y + 8 * p + 3));  // room above for the breve of Й and the dots of Ё
-  if (tw <= w) {
-    say(s, x, y, p, c, halo);
-  } else {
-    int span = tw + 16 * p, off = (millis() / 28) % span;
-    say(s, x - off, y, p, c, halo);
-    say(s, x - off + span, y, p, c, halo);
-  }
-  noClip();
-}
 
 String mmss(uint32_t ms)
 {
@@ -147,21 +109,6 @@ void drawCover()
   frame(COVER_X - 1, COVER_Y - 1, COVER_PX + 2, COVER_PX + 2, lk.vfd ? GHOST : lk.dim);
 }
 
-void background()
-{
-  if (lk.vfd) {
-    clear();
-  } else if (lk.c64) {
-    clear(rgb(53, 40, 121));
-  } else if (lk.amiga) {
-    if (!RetroPicture_Draw("radio_amiga") && !RetroWorld_Draw()) clear();
-    MachinePanel(8, 4, W - 16, H - 8);
-  } else {
-    if (!RetroWorld_Draw()) clear(0);
-    MachineShade(0, 0, W, H);
-  }
-}
-
 void button(int i, const SpotifyNow &n)
 {
   int bx = COL_X + i * BTN_STEP;
@@ -194,7 +141,7 @@ void SpotifyFace_Draw(const SpotifyNow &n, const String &time, const String &hos
   setLook();
   Style saved = style();
   background();
-  if (!lk.vfd) setStyle({ lk.atari ? &VFD_FONT : lk.amiga ? &AMIGA_FONT : &C64_FONT, false, false, false });
+  machineStyle();
   refreshCover(n);
   drawCover();
 

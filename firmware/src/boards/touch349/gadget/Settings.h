@@ -14,6 +14,7 @@
 //   focus=25  short=5  long=15   pomodoro minutes
 //   hide=radio,snow         pages left out of the swipe ring (clock and settings cannot be hidden)
 //   sound=speaker           speaker | receiver: play on a receiver box next to a hi-fi speaker when one is there
+//   claude=http://192.168.1.10:8787   the claude-usage relay for the Claude page (server/claude-usage), empty = none
 //   group=80S|80s           radio button label (up to 6 letters) | full genre name; order = button order
 //   station=0|Heart 80s|http://...   group index | name | stream URL (MP3 or AAC over HTTP/HTTPS)
 
@@ -42,6 +43,7 @@ uint32_t version();                          // goes up on every apply (weather 
 
 bool ru();  // Russian texts on screen, else English
 bool receiverOut();  // sound to a receiver box when one is on the network (Receiver.h), else the built-in speaker
+String claudeUrl();  // the claude-usage relay ("http://host:port"), "" when not set
 bool h24();
 bool fahrenheit();
 // Night dim: 0 = off, 1 = 22:00-07:00, 2 = 23:00-07:00, 3 = 00:00-08:00. The screen goes down to NIGHT_DIM_PCT.

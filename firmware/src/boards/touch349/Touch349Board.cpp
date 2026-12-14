@@ -48,10 +48,11 @@
 #define TCA_EXIO_BATTERY_LATCH 6
 #define TCA_EXIO_AMP 7  // speaker amplifier enable
 
-// Native panel is portrait: 172 wide, 640 tall. Rows go out in chunks of this many native rows.
+// Native panel is portrait: 172 wide, 640 tall. Rows go out in chunks of this many native rows (two DMA buffers of
+// 5.5 KB in internal RAM; 32 rows took twice that, which the rest of the firmware needs more).
 #define NATIVE_W 172
 #define NATIVE_H 640
-#define CHUNK_ROWS 32
+#define CHUNK_ROWS 16
 #define SPI_CLOCK_HZ (40 * 1000 * 1000)
 
 // The panel wants the high byte of each RGB565 pixel first.
@@ -531,7 +532,7 @@ void Touch349Board::push(const uint16_t *landscape)
   }
 }
 
-// A chunk is 11 KB over a 40 MHz quad bus: milliseconds. Waiting forever for a lost "done" would freeze the whole
+// A chunk is 5.5 KB over a 40 MHz quad bus: milliseconds. Waiting forever for a lost "done" would freeze the whole
 // board (HTTP included), so give up, and after repeated failures restart.
 bool Touch349Board::waitFlush()
 {

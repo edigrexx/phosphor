@@ -3,6 +3,7 @@
 #include <WiFiClientSecure.h>
 #include <time.h>
 #include <esp_heap_caps.h>
+#include <freertos/idf_additions.h>
 #include "UpdateCheck.h"
 #include "state.h"
 
@@ -136,7 +137,9 @@ static void updateTask(void *)
 void UpdateCheck_Begin(bool (*busy)())
 {
   busy_fn = busy;
-  xTaskCreatePinnedToCore(updateTask, "update_check", 10240, nullptr, 1, nullptr, 0);
+  // The stack in PSRAM where there is some (internal RAM is scarce; the task never writes flash), else internal.
+  if (xTaskCreatePinnedToCoreWithCaps(updateTask, "update_check", 10240, nullptr, 1, nullptr, 0, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS)
+    xTaskCreatePinnedToCore(updateTask, "update_check", 10240, nullptr, 1, nullptr, 0);
 }
 
 const char *UpdateCheck_Newer() { return newer; }
