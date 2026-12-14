@@ -3,17 +3,20 @@
 
 Claude Code hands its status line command the plan's 5-hour and 7-day limits (claude.ai Pro/Max subscribers,
 https://code.claude.com/docs/en/statusline, `rate_limits.five_hour` / `.seven_day`: used_percentage, resets_at).
-statusline.py, installed on each computer by install.sh, POSTs them here after every answer that changes them; the
-gadget reads the latest. There is no sanctioned way to read the per-model weekly limits (Fable, ...): the account
-usage endpoint wants a token with the user:profile scope, which a `claude setup-token` token does not have.
+statusline.py, installed on each computer by install.sh, POSTs them here after every answer that changes them.
+usagepoll.py, run from cron where Claude Code is signed in (this server), reads Claude Code's own `/usage` command
+every couple of minutes and POSTs the same two plus the per-model weekly limits (seven_day_fable, ...). The gadget
+reads the latest of either.
 
   GET  /usage        the windows, freshness and source (see README)
-  POST /push         {"rate_limits": {...}, "source": "MacBookAir"}, header X-Token: $PUSH_TOKEN (when set)
+  POST /push         {"rate_limits": {"five_hour": {...}, "seven_day_fable": {...}}, "source": "MacBookAir"},
+                     header X-Token: $PUSH_TOKEN (when set)
   GET  /install.sh   hooks a computer up: curl -fsS http://<this>/install.sh | sh -s <token>
   GET  /statusline.py, GET /  (a small status page)
 """
 import json
 import os
+import re
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -23,8 +26,10 @@ PORT = int(os.environ.get("PORT", "8787"))
 TOKEN = os.environ.get("PUSH_TOKEN", "")
 DATA = Path(os.environ.get("DATA_FILE", "/data/usage.json"))
 HERE = Path(__file__).resolve().parent
-PUSHED = ("five_hour", "seven_day")
+PUSHED = ("five_hour", "seven_day")  # the first two, in this order; per-model weeks (seven_day_<model>) follow
+KEY = re.compile(r"^(five_hour|seven_day(_[a-z0-9_]{1,20})?)$")
 LENGTH = {"five_hour": 5 * 3600}  # every other window is a week
+MAX_WINDOWS = 4  # what the gadget draws
 
 lock = threading.Lock()
 # {"push": {"windows": {"five_hour": {...}, "seven_day": {...}}, "at": epoch, "source": str}}
@@ -66,7 +71,8 @@ def snapshot():
     with lock:
         push = json.loads(json.dumps(state["push"]))
     windows = []
-    for key in [k for k in PUSHED if k in push["windows"]]:
+    keys = [k for k in PUSHED if k in push["windows"]] + sorted(k for k in push["windows"] if k not in PUSHED)
+    for key in keys[:MAX_WINDOWS]:
         w = push["windows"][key]
         reset = w["resets_at"]
         pct = w["used_percentage"]
@@ -83,7 +89,7 @@ def snapshot():
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "claude-usage/3"
+    server_version = "claude-usage/4"
 
     def send(self, code, body=b"", ctype="application/json"):
         self.send_response(code)
@@ -128,9 +134,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(400, b'{"error":"json"}')
         rl = body.get("rate_limits") or {}
         got = {}
-        for k in PUSHED:
-            v = rl.get(k)
-            if isinstance(v, dict):
+        for k, v in list(rl.items())[:8] if isinstance(rl, dict) else []:
+            if KEY.match(str(k)) and isinstance(v, dict):
                 w = window(v.get("used_percentage"), v.get("resets_at"))
                 if w:
                     got[k] = w
