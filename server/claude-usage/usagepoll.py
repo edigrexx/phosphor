@@ -32,7 +32,9 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 LINE = re.compile(r"^\s*Current (session|week(?: \(([^)]+)\))?)\s*:\s*<?\s*(\d+(?:\.\d+)?)\s*% used(.*)$", re.I)
-RESET = re.compile(r"resets\s+(?:([A-Z][a-z]{2})\s+(\d{1,2})\s+at\s+)?(\d{1,2})(?::(\d{2}))?\s*([ap]m)\s*(?:\(([^)]+)\))?", re.I)
+# "resets Dec 18 at 12am (Asia/Almaty)" (2.1.336), "resets Dec 18, 12am (Asia/Almaty)" (2.1.346), "resets 9:05pm"
+RESET = re.compile(r"resets\s+(?:([A-Z][a-z]{2})\s+(\d{1,2})(?:,|\s+at)?\s+)?(\d{1,2})(?::(\d{2}))?\s*([ap]m)\s*(?:\(([^)]+)\))?", re.I)
+RESET_IN = re.compile(r"resets\s+in\s+(?:(\d+)\s*d)?\s*(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?", re.I)
 MONTHS = {m: i + 1 for i, m in enumerate("jan feb mar apr may jun jul aug sep oct nov dec".split())}
 
 
@@ -40,6 +42,12 @@ def resets_at(text, now):
     """'resets Dec 18 at 12am (Asia/Almaty)' -> epoch seconds; 0 when there is no reset time (window not started)."""
     m = RESET.search(text)
     if not m:
+        m = RESET_IN.search(text)
+        if m and any(m.groups()):
+            d, h, mi = (int(x or 0) for x in m.groups())
+            return int(now + d * 86400 + h * 3600 + mi * 60)
+        if "reset" in text.lower():
+            print(f"usagepoll: cannot read the reset time in {text.strip()!r}", file=sys.stderr)
         return 0
     mon, day, hour, minute, ampm, tz = m.groups()
     try:

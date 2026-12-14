@@ -38,17 +38,14 @@ String resetTime(uint32_t at, uint32_t now)
   return at - now < 86400 ? hm : String((settings::ru() ? RU : EN)[tm.tm_wday]) + " " + hm;
 }
 
-// How far into the window we are: "4:41 OF 5:00" for the 5 hours, "DAY 4 OF 7" for a week.
+// How far into the 5 hours we are: "4:41 OF 5:00". Weeks show only the reset (the pace tick says the rest).
 String passed(const ClaudeWindow &w, uint32_t now)
 {
-  if (!w.length_s || w.resets_at <= now) return "";
+  if (!w.length_s || w.length_s > 86400 || w.resets_at <= now) return "";
   int32_t gone = (int32_t)w.length_s - (int32_t)(w.resets_at - now);
   if (gone < 0) gone = 0;
-  if (w.length_s <= 86400) {
-    int total = w.length_s / 60, m = gone / 60;
-    return String(m / 60) + ":" + two(m % 60) + L(" OF ", " ИЗ ") + total / 60 + ":" + two(total % 60);
-  }
-  return String(L("DAY ", "ДЕНЬ ")) + (gone / 86400 + 1) + L(" OF ", " ИЗ ") + w.length_s / 86400;
+  int total = w.length_s / 60, m = gone / 60;
+  return String(m / 60) + ":" + two(m % 60) + L(" OF ", " ИЗ ") + total / 60 + ":" + two(total % 60);
 }
 
 String name(const char *label)
