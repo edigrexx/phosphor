@@ -6,9 +6,6 @@ services:
       - "8787:8787"
     environment:
       PUSH_TOKEN: ${PUSH_TOKEN:-}
-      # optional: from `claude setup-token`; the relay then also reads the account's usage itself (Fable, extra usage)
-      CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
-      POLL_SECONDS: ${POLL_SECONDS:-90}
     volumes:
       - data:/data
 
