@@ -26,16 +26,21 @@ String ago(int32_t s)
   return String((int)(s / 86400)) + L(" D AGO", " ДН НАЗАД");
 }
 
-// When a window resets, as on a clock: "18:20" within a day, "FRI 00:00" further away.
-String resetTime(uint32_t at, uint32_t now)
+const char *weekday(int d)
 {
   static const char *const EN[] = { "SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT" };
   static const char *const RU[] = { "ВС", "ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ" };
+  return (settings::ru() ? RU : EN)[d];
+}
+
+// When a window resets, as on a clock: "18:20" within a day, "FRI 00:00" further away.
+String resetTime(uint32_t at, uint32_t now)
+{
   time_t t = at;
   struct tm tm;
   localtime_r(&t, &tm);
   String hm = two(tm.tm_hour) + ":" + two(tm.tm_min);
-  return at - now < 86400 ? hm : String((settings::ru() ? RU : EN)[tm.tm_wday]) + " " + hm;
+  return at - now < 86400 ? hm : String(weekday(tm.tm_wday)) + " " + hm;
 }
 
 // How far into the 5 hours we are: "4:41 OF 5:00". Weeks show only the reset (the pace tick says the rest).
@@ -63,6 +68,29 @@ void right(const String &s, int x0, int x1, int y, uint16_t c)
   int w = textWidth(s.c_str(), 2);
   if (w <= x1 - x0) say(s, x1 - w, y, 2, c);
   else marquee(s, x0, y, x1 - x0, 2, c);
+}
+
+// The date and time in the middle of the header: "FRI 18 DEC 14:05". A wide font drops the weekday, so that the usual
+// status ("59 MIN AGO") still fits on the right. Returns where it ends, or x0 while the clock is not set.
+int dateTime(int x0, int y)
+{
+  static const char *const MON_EN[] = { "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC" };
+  static const char *const MON_RU[] = { "ЯНВ", "ФЕВ", "МАР", "АПР", "МАЯ", "ИЮН", "ИЮЛ", "АВГ", "СЕН", "ОКТ", "НОЯ", "ДЕК" };
+  time_t t = time(nullptr);
+  struct tm tm;
+  localtime_r(&t, &tm);
+  if (tm.tm_year < 124) return x0;  // before 2024: no time yet
+  String date = String(tm.tm_mday) + " " + (settings::ru() ? MON_RU : MON_EN)[tm.tm_mon] + " ";
+  String hm = settings::h24() ? two(tm.tm_hour) + ":" + two(tm.tm_min)
+                              : String(tm.tm_hour % 12 ? tm.tm_hour % 12 : 12) + ":" + two(tm.tm_min) + (tm.tm_hour < 12 ? " AM" : " PM");
+  const int mid = (X0 + X1) / 2;
+  String full = String(weekday(tm.tm_wday)) + " " + date;
+  int room = X1 - textWidth(L("59 MIN AGO", "59 МИН НАЗАД"), 2) - 16;
+  if (mid + textWidth((full + hm).c_str(), 2) / 2 <= room) date = full;
+  int w = textWidth((date + hm).c_str(), 2), x = max(x0, mid - w / 2);
+  say(date, x, y, 2, lk.dim);
+  say(hm, x + w - textWidth(hm.c_str(), 2), y, 2, lk.bright, lk.halo);
+  return x + w;
 }
 
 void row(const ClaudeWindow &w, uint32_t now, int y, int bar_h)
@@ -124,7 +152,7 @@ void ClaudeFace_Draw(const ClaudeUsage &u, const String &host)
       status = String(L("EXTRA ", "ДОП ")) + String(u.extra_used, u.extra_used < 10 ? 2 : 0) + "/" + String((int)u.extra_limit) + " USD  " + status;  // no $ in the dot font
     if (u.poll_on && !u.poll_ok) status = String(L("ACCOUNT? ", "АККАУНТ? ")) + status, sc = lk.accent;
   }
-  right(status, X0 + 130, X1, 8, sc);
+  right(status, dateTime(X0 + 22 + textWidth("CLAUDE", 2) + 12, 8) + 16, X1, 8, sc);
 
   int n = min(u.count, 3);
   int pitch = n >= 3 ? 46 : 64, bar_h = n >= 3 ? 16 : 24;
